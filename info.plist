@@ -3,9 +3,10 @@
 <!--
   Vela for Alfred. Edit it in Alfred's workflow editor or here; keep it XML
   (plutil -convert xml1) so diffs stay readable. Every script runs
-  ./scripts/vela.js, which says what each step does. scripts/build-alfred-workflow.sh
-  fills in "readme" from README.md and "version" from Vela's version, and
-  zips the folder into build/Vela.alfredworkflow.
+  ./scripts/vela.js, which says what each step does. "version" is the
+  workflow's own: raise it for each release (README.md, "Releasing").
+  scripts/build.sh fills in "readme" from README.md and zips the folder
+  into build/Vela.alfredworkflow.
 -->
 <plist version="1.0">
 <dict>
@@ -541,7 +542,7 @@
 	<key>variablesdontexport</key>
 	<array/>
 	<key>version</key>
-	<string>1.5.0</string>
+	<string>1.0.0</string>
 	<key>webaddress</key>
 	<string>https://velairc.app/guide/alfred-and-raycast</string>
 </dict>
