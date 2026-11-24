@@ -25,11 +25,13 @@ Alternatively, search for selected text via the Universal Action.
 
 The keywords and which Vela to talk to (Vela, or the Vela Dev development build) are in the [Workflow's Configuration](https://www.alfredapp.com/help/workflows/user-configuration/).
 
-<!-- end of the workflow's About: scripts/build-alfred-workflow.sh puts everything above, from "## Setup", in info.plist's readme. -->
+<!-- end of the workflow's About: scripts/build.sh puts everything above, from "## Setup", in info.plist's readme. -->
 
 ## Install
 
-Download **Vela.alfredworkflow** from the [latest release](https://github.com/r3volution11/Vela-IRC/releases/latest) and double-click it. Alfred asks for the keywords and the app; the defaults are `vela`, `vsearch` and Vela. The [Alfred & Raycast guide](https://velairc.app/guide/alfred-and-raycast) has the details.
+Download **Vela.alfredworkflow** from the [latest release](https://github.com/r3volution11/vela-alfred-workflow/releases/latest) and double-click it. Or install it from Vela, in **Settings → Integrations**. Alfred asks for the keywords and the app; the defaults are `vela`, `vsearch` and Vela. The [Alfred & Raycast guide](https://velairc.app/guide/alfred-and-raycast) has the details.
+
+To update it, do the same with a newer release.
 
 ## How it works
 
@@ -37,12 +39,14 @@ Every step runs `scripts/vela.js`, one JavaScript for Automation script, with `/
 
 | Step | Command | What it does |
 | --- | --- | --- |
-| `vela` keyword (Script Filter) | `vela.js list` | Asks macOS whether Vela is running (which sends Vela nothing), then reads every conversation's `id`, `name`, `network name`, `kind`, `unread count`, `mention count`, `joined` and `muted`: one Apple event per property, however many conversations you have. Alfred filters the results as you type, and shows the last list at once while it reads a new one (`cache`, 5 seconds, loose reload). |
+| `vela` keyword (Script Filter) | `vela.js list` | Asks macOS whether Vela is running (which sends Vela nothing), then Vela's `scripting version`, then reads every conversation's `id`, `name`, `network name`, `kind`, `unread count`, `mention count`, `joined` and `muted`: one Apple event per property, however many conversations you have. Alfred filters the results as you type, and shows the last list at once while it reads a new one (`cache`, 5 seconds, loose reload). |
 | ⌃↩, then typing (Script Filter) | `vela.js write "<text>"` | Shows the message you're typing. Doesn't talk to Vela. |
-| Every action (Run Script) | `vela.js act` | Sends what the result asked for, from the `vela_action` variable: `show`, `catch up`, `open recap`, `mark read`, `mark all read`, `send message … to …` or `draft message … to …`, each to `conversation id "…"`. Then Alfred posts a notification, only when there's something to say: what was sent, what was marked read, or what went wrong. |
+| Every action (Run Script) | `vela.js act` | Asks for Vela's `scripting version`, then sends what the result asked for, from the `vela_action` variable: `show`, `catch up`, `open recap`, `mark read`, `mark all read`, `send message … to …` or `draft message … to …`, each to `conversation id "…"`. Then Alfred posts a notification, only when there's something to say: what was sent, what was marked read, or what went wrong. |
 | `vsearch` keyword, Universal Action (Run Script) | `vela.js search "<text>"` | Opens `vela://search?q=…`. Links need no permission and open Vela if it's closed. |
 
 It never launches Vela to list things: if Vela isn't running, the list says so, and ↩ opens it. Errors from Vela's dictionary (velairc.app/guide/automation#errors) become a result or a notification in words: not connected, not in that channel, Catch me up turned off, Apple Intelligence unavailable, still starting (the list asks again every second), and macOS's own (Automation not allowed, no answer).
+
+Vela raises its `scripting version` only for changes that could break workflows and extensions. A Vela without one (older than 1.5), or with a lower one than the workflow needs (`REQUIRED_SCRIPTING_VERSION` in `vela.js`, now 1), gets “This workflow needs Vela 1.5 or later” instead of an error.
 
 The **App** setting (`vela_app`) is a bundle id: `io.github.r3volution11.Vela` (Vela) or `io.github.r3volution11.Vela.dev` (Vela Dev, which answers `vela-dev://` links).
 
@@ -50,28 +54,45 @@ The **App** setting (`vela_app`) is a bundle id: `io.github.r3volution11.Vela` (
 
 | Path | What it is |
 | --- | --- |
-| `info.plist` | The workflow: objects, connections, the Workflow's Configuration. Its `version` and `readme` are filled in when it's built. |
+| `info.plist` | The workflow: objects, connections, the Workflow's Configuration, and its `version`. Its `readme` is filled in when it's built. |
 | `scripts/vela.js` | Everything the workflow does. |
-| `icon.png` | Vela's icon (`docs/vela-icon.png`, 512 × 512). |
+| `icon.png` | Vela's icon (512 × 512). |
 | `icons/*.png` | The results' icons, drawn by `icons/make-icons.swift`. |
-| `test/vela.test.mjs` | The tests. |
-| `test/dictionary-terms.applescript` | The AppleScript for each Apple event the script sends, compiled by the tests against Vela's dictionary. |
+| `vela-terms.json` | Every term of Vela's AppleScript dictionary `vela.js` uses. |
+| `scripts/build.sh` | Checks, tests and builds `build/Vela.alfredworkflow`. |
+| `scripts/check-vela-terms.mjs` | Checks the terms in `vela-terms.json` against Vela's dictionary. The same script is in [vela-raycast-extension](https://github.com/r3volution11/vela-raycast-extension). |
+| `test/vela.test.mjs` | The workflow's tests. |
+| `test/dictionary.test.mjs`, `test/dictionary-terms.applescript` | The tests of the terms `vela.js` uses, and the AppleScript for each Apple event it sends. |
+| `.github/workflows/` | CI, releases, and the nightly check against Vela's dictionary. |
 
 ## Development
 
+You need macOS, Node.js 20 or later (`brew install node`) and, to try it, Alfred 5 with the Powerpack.
+
 ```sh
-node --test integrations/alfred/test/*.test.mjs   # the tests: never talk to Vela
-scripts/build-alfred-workflow.sh                  # checks, tests, and writes build/Vela.alfredworkflow
-swift integrations/alfred/icons/make-icons.swift integrations/alfred/icons   # redraw the result icons
+node --test test/*.test.mjs scripts/*.test.mjs   # the tests: never talk to Vela
+scripts/build.sh                                 # checks, tests, and writes build/Vela.alfredworkflow
+node scripts/check-vela-terms.mjs                # the terms vela.js uses, against Vela's dictionary
+swift icons/make-icons.swift icons               # redraw the result icons
 ```
 
-The tests run `vela.js` in Node with stand-ins for JXA's `$`, `ObjC` and `Application`: the sorting, the results and their modifiers, subtitles, problems and notifications, every Apple event each action sends, and that nothing launches Vela. They check the plist's connections and configuration, and each term the script uses against `Vela/Vela.sdef`. On macOS they also run the plain functions under `osascript`, and compile `test/dictionary-terms.applescript` against a throwaway stand-in app that carries a copy of `Vela.sdef` (never against Vela, so nothing asks for permission).
+`scripts/build.sh --output <file>` writes the workflow somewhere else, and `--skip-tests` skips the tests. The same sources always make the same file.
+
+### Testing
+
+The tests run `vela.js` in Node with stand-ins for JXA's `$`, `ObjC` and `Application`: the sorting, the results and their modifiers, subtitles, problems and notifications, the scripting version check, every Apple event each action sends, and that nothing launches Vela. They check the plist's connections and configuration. On macOS they also run the plain functions under `osascript`.
+
+`test/dictionary.test.mjs` keeps `vela-terms.json` honest: it reads `vela.js` for the terms it uses (`app.sendMessage(…, { to: … })`, `app.conversations`, the `COLUMNS` it reads, and so on) and fails if one isn't in `vela-terms.json`, or if `vela-terms.json` lists one `vela.js` no longer mentions. That's a heuristic, not a parser: it only sees terms used on a variable named `app`, and the comments in `termsInJXA` (in `scripts/check-vela-terms.mjs`) list what it misses. Add a term to `vela-terms.json` by hand when you use it some other way.
+
+When there's a Vela.sdef on your Mac, two more tests check against it: every term in `vela-terms.json` is in it, and `test/dictionary-terms.applescript` compiles against a throwaway stand-in app that carries a copy of it (never against Vela, so nothing asks for permission). They find it like `scripts/check-vela-terms.mjs` does: `VELA_SDEF`, or Vela's repository checked out beside this one (`../Vela IRC` or `../Vela-IRC`). Without one, they're skipped, and CI checks the terms against Vela's `next` instead.
+
+### In Alfred
 
 To work on the workflow in Alfred, build it, double-click `build/Vela.alfredworkflow`, and choose **Vela Dev** as the app, so your everyday Vela is never involved. Alfred keeps its own copy: after a change, build and import it again, or copy your edits from Alfred's workflow editor back into `info.plist` (keep it XML: `plutil -convert xml1 info.plist`).
 
 ### Testing by hand
 
-With Vela Dev running (`scripts/run.sh --dev`), and the workflow set to **Vela Dev**:
+With Vela Dev running (`scripts/run.sh --dev` in Vela's repository), and the workflow set to **Vela Dev**:
 
 1. Import `build/Vela.alfredworkflow`. Alfred asks for the configuration: keep the keywords, choose **Vela Dev**.
 2. Type `vela`. macOS asks whether Alfred may control Vela Dev: **Allow**. The list shows mentions, then unread, then the rest, with networks and counts.
@@ -82,13 +103,39 @@ With Vela Dev running (`scripts/run.sh --dev`), and the workflow set to **Vela D
 7. `vsearch release notes`, and the **Search in Vela** Universal Action on selected text: message search opens.
 8. Errors: send to a channel on a network you've disconnected (a notification says you're not connected); turn off Catch me up in **Settings → Intelligence** and try ⌘↩; quit Vela Dev and type `vela` (“Vela Dev isn't running”, ↩ opens it); while it starts, the list says so and fills in.
 9. In **System Settings → Privacy & Security → Automation**, turn off Vela Dev under Alfred, and type `vela`: the result offers to open those settings.
-10. Switch the configuration to **Vela** and repeat 2 and 4 with your everyday Vela, if you like.
+10. With a Vela Dev built from before `scripting version` (or `REQUIRED_SCRIPTING_VERSION` raised in `vela.js`), type `vela`: “This workflow needs Vela 1.5 or later”.
+11. Switch the configuration to **Vela** and repeat 2 and 4 with your everyday Vela, if you like.
+
+## Releasing
+
+The workflow has its own version, `version` in `info.plist`, apart from Vela's.
+
+1. Raise `version` in `info.plist` (the `<string>` after `<key>version</key>`, near the end; edit it as text, since `plutil -replace` drops the comment at the top), and commit.
+2. Tag the commit with the same version and push both:
+
+   ```sh
+   git tag v1.0.1
+   git push origin main v1.0.1
+   ```
+
+   The release workflow (`.github/workflows/release.yml`) checks that the tag matches `info.plist`, builds `Vela.alfredworkflow` with `scripts/build.sh`, and attaches it to the tag's GitHub release, making the release if there isn't one. Alfred Gallery updates installed workflows from these releases, one workflow per repository, so every release has exactly one `Vela.alfredworkflow`.
+3. Bundle the new release in Vela: in Vela's repository, `scripts/update-alfred-workflow.sh --release v1.0.1`.
+
+## Working across Vela and this workflow
+
+The workflow talks to Vela only through Vela's AppleScript dictionary ([`Vela/Vela.sdef`](https://github.com/r3volution11/Vela-IRC/blob/next/Vela/Vela.sdef) in Vela's repository) and its `vela://` links. `vela-terms.json` lists every term it uses.
+
+- **Change Vela's dictionary first.** A term has to be in Vela before the workflow can use it.
+- **Adding a term is safe**: nothing uses it yet. Use it here once a Vela that has it is released, and say which Vela the workflow then needs (`REQUIRED_VELA` in `vela.js`).
+- **Removing or renaming a term breaks released workflows.** Do it only after this workflow and the Raycast extension no longer use it (it's out of their `vela-terms.json`, and they're released), and raise Vela's `scripting version` in the same change. A workflow that needs the new dictionary raises `REQUIRED_SCRIPTING_VERSION` to match, so an older Vela says which Vela it needs instead of failing.
+- **Use the same branch name in both repositories** for a change on both sides. Locally, check out that branch in Vela beside this repository: the tests and `scripts/check-vela-terms.mjs` use its Vela.sdef. On GitHub, the dictionary check on a push here uses Vela's branch of the same name when there is one, instead of `next`.
+- **The dictionary check** (`.github/workflows/vela-terms.yml`, **Vela's dictionary** in the Actions tab) runs on every push and every night. It checks `vela-terms.json` against Vela.sdef on Vela's `next`, which must pass, and on `main`, which only reports (`--soft`), since the released Vela can predate terms the workflow already uses. So when a change to Vela's dictionary would break the workflow, the check here fails within a day. When a scheduled run fails, GitHub emails whoever last changed its schedule. GitHub turns scheduled runs off after 60 days without commits; turn it back on in the Actions tab.
 
 ## Alfred Gallery
 
 What a Gallery submission needs, and where it stands. Nothing has been submitted.
 
-- **Ready:** the About text (above, in the Gallery's style), keywords of three letters or more that you can change, a Workflow's Configuration rather than environment variables, a 512 × 512 icon, no binaries (only a script anyone can read), nothing downloaded or installed, no updater of its own, and no tracking.
+- **Ready:** the About text (above, in the Gallery's style), keywords of three letters or more that you can change, a Workflow's Configuration rather than environment variables, a 512 × 512 icon, no binaries (only a script anyone can read), nothing downloaded or installed, no updater of its own, no tracking, and its own repository with one `Vela.alfredworkflow` in each GitHub release.
 - **Description** (one line): “Jump to a channel or private conversation in Vela, send a message, and open Catch me up or a Recap.”
 - **Category:** Productivity.
 - **To do:**
@@ -99,7 +146,7 @@ What a Gallery submission needs, and where it stands. Nothing has been submitted
      - `vela catch` or `vela mark` (`commands.png`);
      - `vsearch` with words typed (`search.png`).
   2. Share it on the Alfred forum's **Share your Workflows** board first; the Alfred team invites workflows to the Gallery.
-  3. When invited, follow alfred.app/submit: an issue on `alfredapp/gallery-edits`, linking this folder and the release's `Vela.alfredworkflow`.
+  3. When invited, follow alfred.app/submit: an issue on `alfredapp/gallery-edits`, linking this repository and its latest release's `Vela.alfredworkflow`.
 
 ## License
 

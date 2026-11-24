@@ -8,10 +8,10 @@
 // Vela's own icon. Everything is drawn with paths (no fonts or symbol sets),
 // so the PNGs can be made again exactly:
 //
-//     swift integrations/alfred/icons/make-icons.swift integrations/alfred/icons
+//     swift icons/make-icons.swift icons
 //
-// The workflow's own icon (integrations/alfred/icon.png) is Vela's app icon,
-// docs/vela-icon.png; scripts/build-alfred-workflow.sh doesn't redraw these.
+// The workflow's own icon (icon.png) is Vela's app icon (docs/vela-icon.png
+// in Vela's repository); scripts/build.sh doesn't redraw these.
 
 import AppKit
 import CoreGraphics
