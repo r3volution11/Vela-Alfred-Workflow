@@ -1,0 +1,5 @@
+# Built workflows (scripts/build.sh)
+/build
+
+# misc
+.DS_Store

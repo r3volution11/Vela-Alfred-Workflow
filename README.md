@@ -103,4 +103,8 @@ What a Gallery submission needs, and where it stands. Nothing has been submitted
 
 ## License
 
-Part of Vela, under the [Mozilla Public License 2.0](../../LICENSE).
+[MIT](LICENSE).
+
+---
+
+<sub>Vela and this workflow were made with the help of AI. The source code is open, so anyone can read exactly what it does.</sub>
