@@ -1,7 +1,3 @@
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-
 // Vela for Alfred: one JavaScript for Automation (JXA) script for every
 // step of the workflow. Alfred runs it from the workflow's folder as
 //

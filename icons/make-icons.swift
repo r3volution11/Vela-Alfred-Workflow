@@ -1,7 +1,3 @@
-// This Source Code Form is subject to the terms of the Mozilla Public
-// License, v. 2.0. If a copy of the MPL was not distributed with this
-// file, You can obtain one at https://mozilla.org/MPL/2.0/.
-
 // Draws the Alfred workflow's result icons: a channel (#) and a private
 // conversation (a person), each plain, with a mention badge, and a dimmed
 // channel for one you've left. Dark navy tiles with a cyan glyph, like

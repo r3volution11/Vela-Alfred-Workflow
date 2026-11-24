@@ -1,7 +1,3 @@
--- This Source Code Form is subject to the terms of the Mozilla Public
--- License, v. 2.0. If a copy of the MPL was not distributed with this
--- file, You can obtain one at https://mozilla.org/MPL/2.0/.
-
 -- The AppleScript for every Apple event scripts/vela.js sends Vela, as its
 -- JXA calls would read in AppleScript. test/dictionary.test.mjs compiles it
 -- against a stand-in app that carries a copy of Vela.sdef (never against
