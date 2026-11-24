@@ -91,7 +91,9 @@ describe("reading an sdef", () => {
   });
 
   test("comments and CDATA aren't terms", () => {
-    const everything = JSON.stringify(dictionary, (_, value) => (value instanceof Set || value instanceof Map ? [...value] : value));
+    const everything = JSON.stringify(dictionary, (_, value) =>
+      value instanceof Set || value instanceof Map ? [...value] : value,
+    );
     assert.ok(!everything.includes("commented out"));
     assert.ok(!everything.includes("in documentation"));
   });
@@ -122,7 +124,7 @@ describe("checking terms", () => {
         conversation: { properties: ["topic"], respondsTo: ["catch up"] },
         channel: { properties: ["name"] },
       },
-      commands: { "send message": ["via"], "catch up": [], "join": ["key"] },
+      commands: { "send message": ["via"], "catch up": [], join: ["key"] },
       enumerations: { "conversation kind": ["query"], "recap span": ["today"] },
     };
     assert.deepEqual(
@@ -151,7 +153,10 @@ describe("vela-terms.json", () => {
   });
 
   test("what's wrong with one", () => {
-    assert.deepEqual(manifestErrors({ $comment: "x", classes: { $comment: "y", application: { properties: [] } } }), []);
+    assert.deepEqual(
+      manifestErrors({ $comment: "x", classes: { $comment: "y", application: { properties: [] } } }),
+      [],
+    );
     assert.deepEqual(manifestErrors([]), ["it should be an object"]);
     assert.deepEqual(
       manifestErrors({
@@ -190,7 +195,8 @@ describe("the terms a JXA script uses", () => {
       return app.markAllRead();
     }`;
   const uses = termsInJXA(SCRIPT);
-  const of = (kind) => uses.filter((use) => use.kind === kind).map((use) => (use.of ? `${use.term} of ${use.of}` : use.term));
+  const of = (kind) =>
+    uses.filter((use) => use.kind === kind).map((use) => (use.of ? `${use.term} of ${use.of}` : use.term));
 
   test("on the application: commands, properties and elements", () => {
     assert.deepEqual(of("application"), [
@@ -236,7 +242,7 @@ describe("the terms a JXA script uses", () => {
   test("terms the manifest lists that the source never mentions", () => {
     const manifest = {
       classes: { conversation: { properties: ["network name", "topic"] } },
-      commands: { "mark read": [], "join": ["key"] },
+      commands: { "mark read": [], join: ["key"] },
       enumerations: { "conversation kind": ["private conversation"] },
     };
     const text = `${SCRIPT}\nif (kind.replace(/ /g, "").toLowerCase() === "privateconversation") {}`;
@@ -277,8 +283,14 @@ describe("finding Vela.sdef", () => {
   });
 
   test("on GitHub, by branch", () => {
-    assert.equal(sdefURL("next"), "https://raw.githubusercontent.com/r3volution11/Vela-IRC/refs/heads/next/Vela/Vela.sdef");
-    assert.equal(sdefURL("feature/a b"), "https://raw.githubusercontent.com/r3volution11/Vela-IRC/refs/heads/feature/a%20b/Vela/Vela.sdef");
+    assert.equal(
+      sdefURL("next"),
+      "https://raw.githubusercontent.com/r3volution11/Vela-IRC/refs/heads/next/Vela/Vela.sdef",
+    );
+    assert.equal(
+      sdefURL("feature/a b"),
+      "https://raw.githubusercontent.com/r3volution11/Vela-IRC/refs/heads/feature/a%20b/Vela/Vela.sdef",
+    );
   });
 });
 
@@ -317,7 +329,13 @@ describe("running it", () => {
       const summary = join(folder, "summary.md");
       const result = spawnSync(process.execPath, [script, ...args], {
         encoding: "utf8",
-        env: { ...process.env, VELA_SDEF: join(folder, "Vela.sdef"), GITHUB_ACTIONS: "", GITHUB_STEP_SUMMARY: summary, ...env },
+        env: {
+          ...process.env,
+          VELA_SDEF: join(folder, "Vela.sdef"),
+          GITHUB_ACTIONS: "",
+          GITHUB_STEP_SUMMARY: summary,
+          ...env,
+        },
       });
       let written = "";
       try {
@@ -344,7 +362,10 @@ describe("running it", () => {
     const { status, output } = run(sdefFor({ without: someProperty }));
     assert.equal(status, 1, output);
     assert.match(output, new RegExp(`^Not in Vela\\.sdef:\\n  property "${someProperty}" of `, "m"));
-    assert.match(output, new RegExp(`^${total - 1} of ${total} terms in vela-terms\\.json are in Vela\\.sdef\\.$`, "m"));
+    assert.match(
+      output,
+      new RegExp(`^${total - 1} of ${total} terms in vela-terms\\.json are in Vela\\.sdef\\.$`, "m"),
+    );
   });
 
   test("--soft: reported, exit 0", () => {
@@ -355,7 +376,13 @@ describe("running it", () => {
 
   test("in GitHub Actions: annotations and the run's summary", () => {
     const failed = run(sdefFor({ without: someProperty }), [], { GITHUB_ACTIONS: "true" });
-    assert.match(failed.output, new RegExp(`^::error file=vela-terms\\.json,title=Vela\\.sdef::Not in Vela\\.sdef: property "${someProperty}" of `, "m"));
+    assert.match(
+      failed.output,
+      new RegExp(
+        `^::error file=vela-terms\\.json,title=Vela\\.sdef::Not in Vela\\.sdef: property "${someProperty}" of `,
+        "m",
+      ),
+    );
     assert.match(failed.summary, /^### Vela\.sdef$/m);
     assert.match(failed.summary, new RegExp(`^- Not in Vela\\.sdef: property "${someProperty}" of `, "m"));
     const soft = run(sdefFor({ without: someProperty }), ["--soft"], { GITHUB_ACTIONS: "true" });

@@ -102,7 +102,9 @@ function decode(value) {
   return value.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, entity) => {
     const named = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" }[entity.toLowerCase()];
     if (named) return named;
-    return String.fromCodePoint(entity[1].toLowerCase() === "x" ? parseInt(entity.slice(2), 16) : Number(entity.slice(1)));
+    return String.fromCodePoint(
+      entity[1].toLowerCase() === "x" ? parseInt(entity.slice(2), 16) : Number(entity.slice(1)),
+    );
   });
 }
 
@@ -136,7 +138,8 @@ export function parseSdef(xml) {
       continue;
     }
     const attributes = {};
-    for (const [, name, double, single] of attributeText.matchAll(ATTRIBUTE)) attributes[name] = decode(double ?? single);
+    for (const [, name, double, single] of attributeText.matchAll(ATTRIBUTE))
+      attributes[name] = decode(double ?? single);
     let frame = { tag, kind: null, entry: null };
     switch (tag) {
       case "class":
@@ -186,7 +189,7 @@ export function parseSdef(xml) {
 /** Whether a class, or one it inherits from, has `term` among its `kind` (properties, elements or respondsTo). */
 function classHas(dictionary, className, kind, term) {
   const seen = new Set();
-  for (let entry = dictionary.classes.get(className); entry && !seen.has(entry); ) {
+  for (let entry = dictionary.classes.get(className); entry && !seen.has(entry);) {
     if (entry[kind].has(term)) return true;
     seen.add(entry);
     entry = entry.inherits ? dictionary.classes.get(entry.inherits) : null;
@@ -210,7 +213,11 @@ export function checkTerms(manifest, dictionary) {
   const noClass = (name) => (dictionary.classes.has(name) ? "" : `there's no class "${name}"`);
   for (const [className, uses] of entries(manifest.classes)) {
     for (const property of uses.properties ?? []) {
-      result(`property "${property}" of ${className}`, classHas(dictionary, className, "properties", property), noClass(className));
+      result(
+        `property "${property}" of ${className}`,
+        classHas(dictionary, className, "properties", property),
+        noClass(className),
+      );
     }
     for (const element of uses.elements ?? []) {
       const term = `element "${element}" of ${className}`;
@@ -223,20 +230,32 @@ export function checkTerms(manifest, dictionary) {
       }
     }
     for (const command of uses.respondsTo ?? []) {
-      result(`${className} responds to "${command}"`, classHas(dictionary, className, "respondsTo", command), noClass(className));
+      result(
+        `${className} responds to "${command}"`,
+        classHas(dictionary, className, "respondsTo", command),
+        noClass(className),
+      );
     }
   }
   for (const [command, parameters] of entries(manifest.commands)) {
     const known = dictionary.commands.get(command);
     result(`command "${command}"`, Boolean(known));
     for (const parameter of parameters) {
-      result(`parameter "${parameter}" of "${command}"`, Boolean(known?.has(parameter)), known ? "" : `there's no command "${command}"`);
+      result(
+        `parameter "${parameter}" of "${command}"`,
+        Boolean(known?.has(parameter)),
+        known ? "" : `there's no command "${command}"`,
+      );
     }
   }
   for (const [enumeration, enumerators] of entries(manifest.enumerations)) {
     const known = dictionary.enumerations.get(enumeration);
     for (const enumerator of enumerators) {
-      result(`enumerator "${enumerator}" of "${enumeration}"`, Boolean(known?.has(enumerator)), known ? "" : `there's no enumeration "${enumeration}"`);
+      result(
+        `enumerator "${enumerator}" of "${enumeration}"`,
+        Boolean(known?.has(enumerator)),
+        known ? "" : `there's no enumeration "${enumeration}"`,
+      );
     }
   }
   return results;
@@ -443,7 +462,12 @@ export function unusedTerms(manifest, text) {
   const squashed = text.toLowerCase().replace(/\s+/g, "");
   const word = (value) => new RegExp(`(^|[^\\w$])${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\w$])`, "i");
   return listedTerms(manifest)
-    .filter(([, term]) => !word(term).test(text) && !word(jxaName(term)).test(text) && !squashed.includes(term.replace(/\s+/g, "").toLowerCase()))
+    .filter(
+      ([, term]) =>
+        !word(term).test(text) &&
+        !word(jxaName(term)).test(text) &&
+        !squashed.includes(term.replace(/\s+/g, "").toLowerCase()),
+    )
     .map(([description]) => description);
 }
 
@@ -482,7 +506,10 @@ export function localSdef(env = process.env, base = root) {
     const path = join(checkout, SDEF_IN_REPOSITORY);
     if (existsSync(path)) {
       const branch = checkoutBranch(checkout);
-      return { path, label: `${relative(process.cwd(), path)} (the Vela checkout beside this one${branch ? `, on ${branch}` : ""})` };
+      return {
+        path,
+        label: `${relative(process.cwd(), path)} (the Vela checkout beside this one${branch ? `, on ${branch}` : ""})`,
+      };
     }
   }
   return null;
@@ -548,7 +575,8 @@ async function main(argv) {
   const level = soft ? "warning" : "error";
   const where = branch ? `Vela.sdef on ${branch}` : "Vela.sdef";
   const summary = (lines) => {
-    if (actions && process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.join("\n")}\n\n`);
+    if (actions && process.env.GITHUB_STEP_SUMMARY)
+      appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.join("\n")}\n\n`);
   };
   const fail = (message) => {
     console.error(`${soft ? "warning" : "error"}: ${message}`);
@@ -589,14 +617,25 @@ async function main(argv) {
     console.log("Not in Vela.sdef:");
     for (const line of described) console.log(`  ${line}`);
     for (const line of described) {
-      if (actions) console.log(`::${level} file=vela-terms.json,title=${escapeProperty(where)}::${escapeData(`Not in Vela.sdef: ${line}`)}`);
+      if (actions)
+        console.log(
+          `::${level} file=vela-terms.json,title=${escapeProperty(where)}::${escapeData(`Not in Vela.sdef: ${line}`)}`,
+        );
     }
   }
   const verdict = missing.length
     ? `${results.length - missing.length} of ${results.length} terms in vela-terms.json are in Vela.sdef.${soft ? " (--soft: reported, not failed)" : ""}`
     : `All ${results.length} terms in vela-terms.json are in Vela.sdef.`;
   console.log(verdict);
-  summary([`### ${where}`, "", `Checked ${label}.`, "", ...described.map((line) => `- Not in Vela.sdef: ${line}`), "", verdict]);
+  summary([
+    `### ${where}`,
+    "",
+    `Checked ${label}.`,
+    "",
+    ...described.map((line) => `- Not in Vela.sdef: ${line}`),
+    "",
+    verdict,
+  ]);
   return missing.length && !soft ? 1 : 0;
 }
 
