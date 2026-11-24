@@ -29,8 +29,15 @@
 // it's running first, which sends Vela nothing. Reading the list takes one
 // Apple event per property, however many conversations you have.
 //
+// Before anything else, each run asks Vela for its `scripting version`
+// (one Apple event): a Vela without one, or with a lower one than this
+// workflow needs, gets a result or notification saying which Vela it needs.
+//
+// vela-terms.json lists every term of Vela's dictionary this script uses;
+// test/dictionary.test.mjs checks that it does.
+//
 // Everything above "JXA only" is plain JavaScript, which
-// integrations/alfred/test/vela.test.mjs runs in Node, without Vela.
+// test/vela.test.mjs runs in Node, without Vela.
 
 "use strict";
 
@@ -64,8 +71,22 @@ const INSTALL_URL = "https://velairc.app/guide/install";
 
 // ---------------------------------------------------------------- the dictionary
 
+// The scripting version this workflow needs. Vela raises its `scripting
+// version` only for changes that could break workflows and extensions, and
+// Vela 1.5 is the first to have one.
+const REQUIRED_SCRIPTING_VERSION = 1;
+const REQUIRED_VELA = "Vela 1.5";
+
+// What JXA throws when Vela doesn't know a term: an older Vela.
+const NOT_UNDERSTOOD = [-1708, -1728, -10000];
+
+/** Whether Vela's `scripting version` (null if it has none) is one this workflow works with. */
+function supportsScripting(version) {
+  return version != null && Number(version) >= REQUIRED_SCRIPTING_VERSION;
+}
+
 // The conversation properties the list reads, as JXA names them, with their
-// AppleScript terms (test/vela.test.mjs checks each against Vela.sdef).
+// AppleScript terms (test/dictionary.test.mjs checks that they match).
 const COLUMNS = [
   ["id", "id"],
   ["name", "name"],
@@ -76,18 +97,6 @@ const COLUMNS = [
   ["joined", "joined"],
   ["muted", "muted"],
 ];
-
-// The commands the workflow sends, and their parameters, likewise.
-const COMMANDS = {
-  show: "show",
-  catchUp: "catch up",
-  openRecap: "open recap",
-  markRead: "mark read",
-  markAllRead: "mark all read",
-  sendMessage: "send message",
-  draftMessage: "draft message",
-};
-const PARAMETERS = { to: "to" };
 
 /** "channel" or "private", from what JXA gives for `kind`. */
 function kindOf(value) {
@@ -343,7 +352,7 @@ function cleanMessage(message) {
 
 /**
  * The result to show instead of the list: Vela isn't running, isn't
- * installed, can't be scripted yet, or answered with an error.
+ * installed, is older than this workflow needs, or answered with an error.
  */
 function problemFeedback(problem, info) {
   const item = (fields) => ({ icon: { path: "icon.png" }, mods: noModifiers(fields.subtitle), ...fields });
@@ -364,6 +373,16 @@ function problemFeedback(problem, info) {
         arg: "website",
         valid: info !== APPS.dev,
         variables: { ...variablesFor("website", null), website_url: INSTALL_URL },
+      })] };
+    case "outdated":
+      return { items: [item({
+        title: `This workflow needs ${REQUIRED_VELA} or later`,
+        subtitle: info === APPS.dev
+          ? "Your Vela Dev is older: build it again from Vela's next branch (scripts/run.sh --dev)"
+          : `↩ How to update ${info.name}`,
+        arg: "website",
+        valid: info !== APPS.dev,
+        variables: { ...variablesFor("website", null), website_url: UPDATES_URL },
       })] };
     default:
       break;
@@ -393,14 +412,7 @@ function problemFeedback(problem, info) {
       valid: false,
     })] };
   }
-  if (number === -1708 || number === -1728 || number === -10000) {
-    return { items: [item({
-      title: `This ${info.name} can't talk to Alfred yet`,
-      subtitle: "The workflow needs Vela 1.5 or later. ↩ How to update",
-      arg: "website",
-      variables: { ...variablesFor("website", null), website_url: UPDATES_URL },
-    })] };
-  }
+  if (NOT_UNDERSTOOD.includes(number)) return problemFeedback({ kind: "outdated" }, info);
   const detail = cleanMessage(problem.message);
   return { items: [item({
     title: `${info.name} couldn't list your conversations`,
@@ -474,6 +486,11 @@ const QUIET = notification("", "");
 function shorten(text, limit) {
   const characters = Array.from(String(text));
   return characters.length > limit ? `${characters.slice(0, limit - 1).join("")}…` : characters.join("");
+}
+
+/** What a notification says when Vela is older than this workflow needs. */
+function outdatedText(info) {
+  return `This workflow needs ${REQUIRED_VELA} or later. Update ${info.name}, then try again.`;
 }
 
 /** The notification's title when `action` fails. */
@@ -579,6 +596,20 @@ function scriptError(error) {
 }
 
 /**
+ * Vela's `scripting version`: one Apple event, before any other. Null when
+ * this Vela has none (it's older than 1.5). Any other error (no
+ * permission, still starting) is thrown as it is.
+ */
+function scriptingVersion(app) {
+  try {
+    return app.scriptingVersion();
+  } catch (error) {
+    if (NOT_UNDERSTOOD.includes(scriptError(error).number)) return null;
+    throw error;
+  }
+}
+
+/**
  * Every conversation, one Apple event per property. Read again (up to
  * three times) if a conversation came or went in between.
  */
@@ -598,7 +629,9 @@ function list(env) {
   const state = appState(info);
   if (state !== "running") return problemFeedback({ kind: state }, info);
   try {
-    return listFeedback(readConversations(Application(info.bundleID)), info);
+    const app = Application(info.bundleID);
+    if (!supportsScripting(scriptingVersion(app))) return problemFeedback({ kind: "outdated" }, info);
+    return listFeedback(readConversations(app), info);
   } catch (error) {
     return problemFeedback({ kind: "error", ...scriptError(error) }, info);
   }
@@ -634,6 +667,9 @@ function act(env, text) {
   const app = Application(info.bundleID);
   const target = () => app.conversations.byId(conversation.id);
   try {
+    if (!supportsScripting(scriptingVersion(app))) {
+      return notification(failureTitle(action, conversation.name), outdatedText(info));
+    }
     switch (action) {
       case "open":
         app.show(target());

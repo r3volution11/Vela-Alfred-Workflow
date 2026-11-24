@@ -3,12 +3,19 @@
 -- file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 -- The AppleScript for every Apple event scripts/vela.js sends Vela, as its
--- JXA calls would read in AppleScript. test/vela.test.mjs compiles it
--- against a stand-in app that carries a copy of Vela/Vela.sdef (never
--- against Vela itself, so nothing asks for permission), which fails if a
--- term isn't in Vela's dictionary. VELA_TERMS_APP becomes the stand-in's path.
+-- JXA calls would read in AppleScript. test/dictionary.test.mjs compiles it
+-- against a stand-in app that carries a copy of Vela.sdef (never against
+-- Vela itself, so nothing asks for permission), which fails if a term isn't
+-- in Vela's dictionary. VELA_TERMS_APP becomes the stand-in's path.
 
 using terms from application "VELA_TERMS_APP"
+	-- every run, first: which Vela this is (scriptingVersion).
+	on readScriptingVersion(vela)
+		tell vela
+			return scripting version
+		end tell
+	end readScriptingVersion
+
 	-- list: one Apple event per property (readConversations).
 	on listConversations(vela)
 		tell vela

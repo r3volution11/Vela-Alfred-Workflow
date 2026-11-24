@@ -4,18 +4,18 @@
 
 // Tests for the Alfred workflow, with Node's own test runner:
 //
-//     node --test integrations/alfred/test/*.test.mjs
+//     node --test test/*.test.mjs scripts/*.test.mjs
 //
 // scripts/vela.js is JavaScript for Automation, run by osascript. Here it
 // runs in a Node vm with stand-ins for JXA's $, ObjC and Application, so no
-// test ever sends Vela (or any app) an Apple event. On macOS, two more run
-// the plain functions under osascript, to check they behave the same there,
-// and compile dictionary-terms.applescript against a stand-in app that
-// carries Vela/Vela.sdef.
+// test ever sends Vela (or any app) an Apple event. On macOS, one more runs
+// the plain functions under osascript, to check they behave the same there.
+// The terms vela.js uses from Vela's dictionary are tested in
+// dictionary.test.mjs.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, test } from "node:test";
@@ -26,15 +26,18 @@ const here = dirname(fileURLToPath(import.meta.url));
 const workflow = join(here, "..");
 const scriptPath = join(workflow, "scripts", "vela.js");
 const source = readFileSync(scriptPath, "utf8");
-const sdefPath = join(workflow, "..", "..", "Vela", "Vela.sdef");
 
 const VELA = "io.github.r3volution11.Vela";
 const VELA_DEV = "io.github.r3volution11.Vela.dev";
 
 // ---------------------------------------------------------------- stand-ins
 
-/** A stand-in for Vela's scripting interface, recording every call. */
-function fakeVela({ conversations = [], errors = {}, markAllRead = 0, mismatchOnce = false } = {}) {
+/**
+ * A stand-in for Vela's scripting interface, recording every call.
+ * `scriptingVersion` is what Vela says it is; null is an older Vela that
+ * doesn't know the term (JXA throws "Message not understood").
+ */
+function fakeVela({ conversations = [], errors = {}, markAllRead = 0, mismatchOnce = false, scriptingVersion = 1 } = {}) {
   const calls = [];
   let reads = 0;
   const column = (key, pick) => () => {
@@ -66,6 +69,12 @@ function fakeVela({ conversations = [], errors = {}, markAllRead = 0, mismatchOn
     get conversations() {
       return elements;
     },
+    scriptingVersion: () => {
+      calls.push(VERSION_READ);
+      if (errors.scriptingVersion) throw errors.scriptingVersion;
+      if (scriptingVersion === null) throw appleEventError(-1708, "Message not understood.");
+      return scriptingVersion;
+    },
     show: command("show"),
     catchUp: command("catchUp"),
     openRecap: command("openRecap"),
@@ -76,6 +85,9 @@ function fakeVela({ conversations = [], errors = {}, markAllRead = 0, mismatchOn
   };
   return { app, calls };
 }
+
+/** How the calls show the one Apple event that asks for Vela's scripting version. */
+const VERSION_READ = ["get", "scriptingVersion"];
 
 /** An error as JXA throws it for an Apple event that failed. */
 function appleEventError(number, message) {
@@ -347,9 +359,25 @@ describe("problems", () => {
     const starting = json(plain.problemFeedback({ kind: "error", number: 1010 }, info));
     assert.equal(starting.rerun, 1);
     assert.equal(starting.items[0].title, "Vela is still starting");
-    const old = first({ kind: "error", number: -1708, message: "Message not understood." });
-    assert.match(old.subtitle, /Vela 1\.5 or later/);
+    for (const number of [-1708, -1728, -10000]) {
+      assert.equal(first({ kind: "error", number, message: "Message not understood." }).title, "This workflow needs Vela 1.5 or later");
+    }
+  });
+
+  test("an older Vela: ↩ shows how to update; an older Vela Dev says to build it again", () => {
+    const old = first({ kind: "outdated" });
+    assert.equal(old.title, "This workflow needs Vela 1.5 or later");
+    assert.equal(old.subtitle, "↩ How to update Vela");
+    assert.equal(old.variables.vela_action, "website");
     assert.equal(old.variables.website_url, "https://velairc.app/guide/updates");
+    const oldDev = first({ kind: "outdated" }, dev);
+    assert.equal(oldDev.title, "This workflow needs Vela 1.5 or later");
+    assert.match(oldDev.subtitle, /build it again/);
+    assert.equal(oldDev.valid, false);
+  });
+
+  test("the scripting versions the workflow works with", () => {
+    assert.deepEqual([null, undefined, 0, 1, 2, "1"].map((version) => plain.supportsScripting(version)), [false, false, false, true, true, true]);
   });
 
   test("anything else shows Vela's message", () => {
@@ -460,12 +488,12 @@ describe("run, against a stand-in Vela", () => {
     assert.deepEqual(applications, []);
   });
 
-  test("list reads each property once, by bundle id", () => {
+  test("list asks for the scripting version, then reads each property once, by bundle id", () => {
     const vela = fakeVela({ conversations: fixture });
     const { run, applications, calls } = load({ running: [VELA], vela });
     const feedback = run("list");
     assert.deepEqual(applications, [VELA]);
-    assert.deepEqual(calls.map((c) => c[1]), ["id", "name", "networkName", "kind", "unreadCount", "mentionCount", "joined", "muted"]);
+    assert.deepEqual(calls.map((c) => c[1]), ["scriptingVersion", "id", "name", "networkName", "kind", "unreadCount", "mentionCount", "joined", "muted"]);
     assert.equal(feedback.items[0].title, "marisol");
     assert.equal(feedback.items.length, fixture.length + 3);
   });
@@ -474,13 +502,41 @@ describe("run, against a stand-in Vela", () => {
     const vela = fakeVela({ conversations: fixture, mismatchOnce: true });
     const { run, calls } = load({ running: [VELA], vela });
     assert.equal(run("list").items.length, fixture.length + 3);
-    assert.equal(calls.length, 16);
+    assert.equal(calls.length, 17, "the scripting version once, the properties twice");
   });
 
   test("list turns Vela's errors into a result", () => {
     const vela = fakeVela({ conversations: fixture, errors: { list: appleEventError(-1743, "Not authorized to send Apple events to Vela.") } });
     const { run } = load({ running: [VELA], vela });
     assert.equal(run("list").items[0].variables.vela_action, "privacy");
+  });
+
+  test("list on an older Vela, without a scripting version, says which Vela it needs and reads nothing", () => {
+    const vela = fakeVela({ conversations: fixture, scriptingVersion: null });
+    const { run, calls } = load({ running: [VELA], vela });
+    const feedback = run("list");
+    assert.equal(feedback.items.length, 1);
+    assert.equal(feedback.items[0].title, "This workflow needs Vela 1.5 or later");
+    assert.deepEqual(json(calls), [VERSION_READ]);
+  });
+
+  test("list on a Vela whose scripting version is too low says the same", () => {
+    const vela = fakeVela({ conversations: fixture, scriptingVersion: 0 });
+    const { run, calls } = load({ running: [VELA], vela });
+    assert.equal(run("list").items[0].title, "This workflow needs Vela 1.5 or later");
+    assert.deepEqual(json(calls), [VERSION_READ]);
+  });
+
+  test("a newer scripting version is fine", () => {
+    const vela = fakeVela({ conversations: fixture, scriptingVersion: 7 });
+    assert.equal(load({ running: [VELA], vela }).run("list").items.length, fixture.length + 3);
+  });
+
+  test("the scripting version's own errors are shown like any other", () => {
+    const permission = fakeVela({ errors: { scriptingVersion: appleEventError(-1743, "Not authorized to send Apple events to Vela.") } });
+    assert.equal(load({ running: [VELA], vela: permission }).run("list").items[0].variables.vela_action, "privacy");
+    const starting = fakeVela({ errors: { scriptingVersion: appleEventError(1010, "Vela isn't ready yet.") } });
+    assert.equal(load({ running: [VELA], vela: starting }).run("list").rerun, 1);
   });
 
   test("Vela Dev, when the configuration says so", () => {
@@ -497,7 +553,7 @@ describe("run, against a stand-in Vela", () => {
     const vela = fakeVela();
     const { run, calls } = load({ env: conversationsEnv, running: [VELA], vela });
     const result = run("act", "Hello all").alfredworkflow;
-    assert.deepEqual(json(calls), [["sendMessage", "Hello all", { to: { specifier: "conversation", id: "L/#vela" } }]]);
+    assert.deepEqual(json(calls), [VERSION_READ, ["sendMessage", "Hello all", { to: { specifier: "conversation", id: "L/#vela" } }]]);
     assert.equal(result.variables.notification_title, "Sent to #vela");
   });
 
@@ -505,6 +561,17 @@ describe("run, against a stand-in Vela", () => {
     const vela = fakeVela({ errors: { sendMessage: appleEventError(1003, "You're not in #vela on Libera.Chat.") } });
     const { run } = load({ env: conversationsEnv, running: [VELA], vela });
     assert.equal(run("act", "Hello").alfredworkflow.arg, "You're not in #vela on Libera.Chat.");
+  });
+
+  test("actions on an older Vela say which Vela they need, and send nothing else", () => {
+    for (const scriptingVersion of [null, 0]) {
+      const vela = fakeVela({ scriptingVersion });
+      const { run } = load({ env: conversationsEnv, running: [VELA], vela });
+      const result = run("act", "Hello all").alfredworkflow;
+      assert.equal(result.variables.notification_title, "Couldn't send to #vela");
+      assert.equal(result.arg, "This workflow needs Vela 1.5 or later. Update Vela, then try again.");
+      assert.deepEqual(json(vela.calls), [VERSION_READ]);
+    }
   });
 
   test("send: nothing to send never reaches Vela", () => {
@@ -515,11 +582,11 @@ describe("run, against a stand-in Vela", () => {
 
   test("each action sends its command", () => {
     const cases = [
-      ["open", "x", [["show", { specifier: "conversation", id: "L/#vela" }]]],
-      ["catchup", "", [["catchUp", { specifier: "conversation", id: "L/#vela" }]]],
-      ["recap", "", [["openRecap", { specifier: "conversation", id: "L/#vela" }]]],
-      ["markread", "", [["markRead", { specifier: "conversation", id: "L/#vela" }]]],
-      ["draft", "Back in 5", [["draftMessage", "Back in 5", { to: { specifier: "conversation", id: "L/#vela" } }]]],
+      ["open", "x", [VERSION_READ, ["show", { specifier: "conversation", id: "L/#vela" }]]],
+      ["catchup", "", [VERSION_READ, ["catchUp", { specifier: "conversation", id: "L/#vela" }]]],
+      ["recap", "", [VERSION_READ, ["openRecap", { specifier: "conversation", id: "L/#vela" }]]],
+      ["markread", "", [VERSION_READ, ["markRead", { specifier: "conversation", id: "L/#vela" }]]],
+      ["draft", "Back in 5", [VERSION_READ, ["draftMessage", "Back in 5", { to: { specifier: "conversation", id: "L/#vela" } }]]],
     ];
     for (const [action, text, expected] of cases) {
       const vela = fakeVela();
@@ -534,7 +601,7 @@ describe("run, against a stand-in Vela", () => {
       const vela = fakeVela();
       const { run } = load({ env: { vela_action: action, conversation_id: "" }, running: [VELA], vela });
       run("act", action);
-      assert.deepEqual(json(vela.calls), [[command]]);
+      assert.deepEqual(json(vela.calls), [VERSION_READ, [command]]);
     }
   });
 
@@ -569,46 +636,6 @@ describe("run, against a stand-in Vela", () => {
     assert.deepEqual(opened, ["vela://search?q=release%20notes"]);
     assert.deepEqual(applications, []);
     assert.match(load().run("search", "").alfredworkflow.arg, /Type the words/);
-  });
-});
-
-// ---------------------------------------------------------------- the dictionary
-
-describe("Vela's dictionary", () => {
-  const sdef = readFileSync(sdefPath, "utf8");
-  // JXA names a term in lower camel case: "network name" is networkName.
-  const camel = (term) => term.replace(/ ([a-z])/g, (_, letter) => letter.toUpperCase());
-  const classBody = (name) => sdef.match(new RegExp(`<class name="${name}"[^>]*>([\\s\\S]*?)</class>`))[1];
-  const commandBody = (name) => sdef.match(new RegExp(`<command name="${name}"[^>]*>([\\s\\S]*?)</command>`))?.[1];
-  const conversation = classBody("conversation");
-
-  test("every property the list reads is a conversation property", () => {
-    for (const [jxa, term] of vm.runInContext("COLUMNS", plain)) {
-      assert.ok(conversation.includes(`<property name="${term}"`), `conversation has no "${term}"`);
-      assert.equal(camel(term), jxa);
-    }
-  });
-
-  test("every command the workflow sends is in the dictionary", () => {
-    const commands = vm.runInContext("COMMANDS", plain);
-    for (const [jxa, term] of Object.entries(commands)) {
-      assert.ok(commandBody(term) !== undefined, `no command "${term}"`);
-      assert.equal(camel(term), jxa);
-    }
-    for (const term of ["send message", "draft message"]) {
-      assert.ok(commandBody(term).includes(`<parameter name="to"`), `${term} has no "to"`);
-    }
-  });
-
-  test("commands on a conversation are ones it responds to", () => {
-    for (const term of ["show", "catch up", "open recap", "mark read"]) {
-      assert.ok(conversation.includes(`<responds-to command="${term}">`), `conversation doesn't respond to ${term}`);
-    }
-  });
-
-  test("conversations have ids, which byId needs", () => {
-    assert.match(conversation, /<property name="id" code="ID {2}"/);
-    assert.match(sdef, /<enumerator name="private conversation" code="VKpv"/);
   });
 });
 
@@ -707,6 +734,8 @@ describe("under osascript", { skip: process.platform !== "darwin" && "osascript 
           list: listFeedback(fixture, info),
           write: writeFeedback("/me waves", env),
           problem: problemFeedback({ kind: "error", number: 1010 }, info),
+          outdated: problemFeedback({ kind: "outdated" }, info),
+          supported: [null, 0, 1, 2].map(supportsScripting),
           failure: failureNotification("send", { name: "#vela" }, { number: -1728, message: "Can't get object." }, info),
           search: searchLink(info, "é & #vela"),
         });
@@ -719,52 +748,6 @@ describe("under osascript", { skip: process.platform !== "darwin" && "osascript 
       const context = load().context;
       vm.runInContext(probe, context);
       assert.deepEqual(fromOsascript, JSON.parse(context.run([])));
-    } finally {
-      rmSync(folder, { recursive: true, force: true });
-    }
-  });
-
-  test("the AppleScript for each Apple event compiles against Vela's dictionary", () => {
-    // A stand-in with Vela.sdef and nothing to run: osacompile reads its
-    // dictionary from the bundle, and nothing launches or asks permission.
-    const folder = mkdtempSync(join(tmpdir(), "vela-alfred-terms-"));
-    try {
-      const standIn = join(folder, "VelaTerms.app");
-      mkdirSync(join(standIn, "Contents", "Resources"), { recursive: true });
-      copyFileSync(sdefPath, join(standIn, "Contents", "Resources", "Vela.sdef"));
-      writeFileSync(join(standIn, "Contents", "Info.plist"), `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>com.example.vela-alfred-terms</string>
-<key>CFBundleName</key><string>VelaTerms</string>
-<key>CFBundlePackageType</key><string>APPL</string>
-<key>NSAppleScriptEnabled</key><true/>
-<key>OSAScriptingDefinition</key><string>Vela.sdef</string>
-</dict></plist>
-`);
-      const compile = (text, name) => {
-        const file = join(folder, `${name}.applescript`);
-        writeFileSync(file, text.replaceAll("VELA_TERMS_APP", standIn));
-        execFileSync("/usr/bin/osacompile", ["-o", join(folder, `${name}.scpt`), file], { stdio: "pipe" });
-        return execFileSync("/usr/bin/osadecompile", [join(folder, `${name}.scpt`)], { encoding: "utf8" });
-      };
-      const terms = readFileSync(join(here, "dictionary-terms.applescript"), "utf8");
-      // osadecompile can't find the stand-in by the name the script keeps,
-      // so it shows the raw codes each term compiled to: they must be Vela's.
-      const decompiled = compile(terms, "terms");
-      for (const code of [
-        "every «class VCnv»", "«class VNtN» of every", "«class VKnd» of every", "«class VUnr» of every",
-        "«class VMen» of every", "«class VJnd» of every", "«class VMut» of every", "«class VCnv» id conversationID",
-        "«event Velashow» target", "«event VelaCtUp» target", "«event VelaRcap» target", "«event VelaMkRd» target",
-        "set counted to «event VelaMkAl»", "«event VelaSend» messageText given «class VsTo»:target",
-        "«event VelaDrft» messageText given «class VdTo»:target", "«constant VCkdVKch», «constant VCkdVKpv»",
-      ]) {
-        assert.ok(decompiled.includes(code), `${code} not in:\n${decompiled}`);
-      }
-      assert.ok(!decompiled.includes("«class VNet»"), "a variable is named like one of Vela's terms");
-      // A term that isn't in the dictionary doesn't compile, so the check means something.
-      const misspelled = terms.replace("set counted to mark all read", "set counted to mark everything read");
-      assert.throws(() => compile(misspelled, "misspelled"));
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
