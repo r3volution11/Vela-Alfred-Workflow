@@ -1,0 +1,52 @@
+name: Release
+
+# For a version tag (v1.0.0), builds Vela.alfredworkflow and attaches it to
+# the tag's GitHub release, creating the release if there isn't one yet.
+# Alfred Gallery updates installed workflows from this repository's
+# releases, so each release has exactly one Vela.alfredworkflow. The tag
+# must match info.plist's version. README.md, "Releasing", has the steps.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and attach
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check the tag against info.plist
+        run: |
+          version=$(plutil -extract version raw info.plist)
+          if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+            echo "::error file=info.plist::The tag is $GITHUB_REF_NAME, but info.plist's version is $version. Tag v$version, or raise the version first."
+            exit 1
+          fi
+
+      - name: Build
+        run: scripts/build.sh
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" build/Vela.alfredworkflow --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" build/Vela.alfredworkflow --repo "$GITHUB_REPOSITORY" \
+              --verify-tag --title "Vela for Alfred ${GITHUB_REF_NAME#v}" --generate-notes
+          fi

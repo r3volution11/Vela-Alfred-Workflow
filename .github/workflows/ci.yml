@@ -1,0 +1,53 @@
+name: CI
+
+# Checks, tests and builds the workflow on every push to main and every
+# pull request to it, and keeps the built Vela.alfredworkflow as the run's
+# artifact (Actions → the run → Artifacts).
+#
+# The tests that need a Vela.sdef are skipped here: vela-terms.yml checks
+# the workflow's terms against Vela's dictionary.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Check, test and build
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check info.plist
+        run: plutil -lint info.plist
+
+      - name: Compile scripts/vela.js
+        run: osacompile -l JavaScript -o "$RUNNER_TEMP/vela.scpt" scripts/vela.js
+
+      - name: Test
+        run: node --test test/*.test.mjs scripts/*.test.mjs
+
+      - name: Build
+        run: scripts/build.sh --skip-tests
+
+      - name: Keep the workflow
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vela.alfredworkflow
+          path: build/Vela.alfredworkflow
+          if-no-files-found: error
