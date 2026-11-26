@@ -1,10 +1,16 @@
 name: Release
 
-# For a version tag (v1.0.0), builds Vela.alfredworkflow and attaches it to
-# the tag's GitHub release, creating the release if there isn't one yet.
-# Alfred Gallery updates installed workflows from this repository's
-# releases, so each release has exactly one Vela.alfredworkflow. The tag
-# must match info.plist's version. README.md, "Releasing", has the steps.
+# For a version tag (v1.1.0), builds Vela.alfredworkflow with
+# scripts/build.sh --release and attaches it to the tag's GitHub release.
+# Without a release yet, it creates one, with CHANGELOG.md's section for
+# the version as its notes (scripts/release-notes.sh); a release that's
+# already there keeps its notes. The tag must match info.plist's version.
+#
+# Each release has exactly one Vela.alfredworkflow, which Vela's
+# scripts/update-alfred-workflow.sh downloads by that name. The Alfred
+# Gallery doesn't pull from these releases: each new version needs an
+# "Update Existing Workflow" issue on alfredapp/gallery-edits.
+# README.md, "Releasing", has the steps.
 
 on:
   push:
@@ -38,7 +44,10 @@ jobs:
           fi
 
       - name: Build
-        run: scripts/build.sh
+        run: scripts/build.sh --release
+
+      - name: Notes from CHANGELOG.md
+        run: scripts/release-notes.sh "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/notes.md"
 
       - name: Attach to the release
         env:
@@ -48,5 +57,5 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" build/Vela.alfredworkflow --repo "$GITHUB_REPOSITORY" --clobber
           else
             gh release create "$GITHUB_REF_NAME" build/Vela.alfredworkflow --repo "$GITHUB_REPOSITORY" \
-              --verify-tag --title "Vela for Alfred ${GITHUB_REF_NAME#v}" --generate-notes
+              --verify-tag --title "Vela IRC for Alfred ${GITHUB_REF_NAME#v}" --notes-file "$RUNNER_TEMP/notes.md"
           fi

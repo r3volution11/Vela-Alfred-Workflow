@@ -549,7 +549,7 @@ Change the keywords in the Workflow's Configuration.</string>
 	<key>variablesdontexport</key>
 	<array/>
 	<key>version</key>
-	<string>1.0.0</string>
+	<string>1.1.0</string>
 	<key>webaddress</key>
 	<string>https://velairc.app/guide/alfred-and-raycast</string>
 </dict>

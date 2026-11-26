@@ -33,7 +33,7 @@ Download **Vela.alfredworkflow** from the [latest release](https://github.com/r3
 
 To update it, do the same with a newer release.
 
-## How it works
+## How It Works
 
 Every step runs `scripts/vela.js`, one JavaScript for Automation script, with `/usr/bin/osascript`:
 
@@ -69,10 +69,12 @@ Vela Dev is Vela's development build (`io.github.r3volution11.Vela.dev`, which a
 | `icons/*.png` | The results' icons, drawn by `icons/make-icons.swift`. |
 | `vela-terms.json` | Every term of Vela's AppleScript dictionary `vela.js` uses. |
 | `scripts/build.sh` | Checks, tests and builds `build/Vela.alfredworkflow`, and `build/gallery` for the Alfred Gallery. |
+| `scripts/release-notes.sh` | Prints a version's section of `CHANGELOG.md`: the release's notes. |
+| `CHANGELOG.md` | What changed in each version. |
 | `scripts/check-vela-terms.mjs` | Checks the terms in `vela-terms.json` against Vela's dictionary. The same script is in [vela-raycast-extension](https://github.com/r3volution11/vela-raycast-extension). |
 | `test/vela.test.mjs` | The workflow's tests. |
 | `test/dictionary.test.mjs`, `test/dictionary-terms.applescript` | The tests of the terms `vela.js` uses, and the AppleScript for each Apple event it sends. |
-| `.github/workflows/` | CI, releases, and the nightly check against Vela's dictionary. |
+| `.github/workflows/` | CI, releases (with their notes from `CHANGELOG.md`), and the nightly check against Vela's dictionary. |
 
 ## Development
 
@@ -101,7 +103,7 @@ When there's a Vela.sdef on your Mac, two more tests check against it: every ter
 
 To work on the workflow in Alfred, build it, double-click `build/Vela.alfredworkflow`, and use Vela Dev, so your everyday Vela is never involved: with Vela Dev running, type `vela`, then choose **Use Vela Dev** at the end of the list. Alfred keeps its own copy: after a change, build and import it again, or copy your edits from Alfred's workflow editor back into `info.plist` (keep it XML: `plutil -convert xml1 info.plist`).
 
-### Testing by hand
+### Testing by Hand
 
 With Vela Dev running (`scripts/run.sh --dev` in Vela's repository):
 
@@ -120,20 +122,23 @@ With Vela Dev running (`scripts/run.sh --dev` in Vela's repository):
 
 ## Releasing
 
-The workflow has its own version, `version` in `info.plist`, apart from Vela's.
+The workflow has its own version, `version` in `info.plist`, apart from Vela's, and its own [CHANGELOG.md](CHANGELOG.md).
 
-1. Raise `version` in `info.plist` (the `<string>` after `<key>version</key>`, near the end; edit it as text, since `plutil -replace` drops the comment at the top), and commit.
-2. Tag the commit with the same version and push both:
+1. **Write down what changed** in `CHANGELOG.md`, for the people who use the workflow, under `## <version> - <date>`, such as `## 1.1.1 - 2026-12-01`. That section becomes the GitHub release's notes and the Gallery update's list of changes. A release build stops without it, or while it still says “Unreleased”.
+2. **Raise `version`** in `info.plist` (the `<string>` after `<key>version</key>`, near the end; edit it as text, since `plutil -replace` drops the comment at the top), and commit both.
+3. **Try the release build:** `scripts/build.sh --release`. It also stops when a screenshot the About shows isn't in `images/`, and it writes `build/gallery`, the folder for the Gallery (step 6).
+4. **Tag the commit** with the same version, and push both:
 
    ```sh
-   git tag v1.0.1
-   git push origin main v1.0.1
+   git tag v1.1.1
+   git push origin main v1.1.1
    ```
 
-   The release workflow (`.github/workflows/release.yml`) checks that the tag matches `info.plist`, builds `Vela.alfredworkflow` with `scripts/build.sh`, and attaches it to the tag's GitHub release, making the release if there isn't one. Alfred Gallery updates installed workflows from these releases, one workflow per repository, so every release has exactly one `Vela.alfredworkflow`.
-3. Bundle the new release in Vela: in Vela's repository, `scripts/update-alfred-workflow.sh --release v1.0.1`.
+   The release workflow (`.github/workflows/release.yml`) checks that the tag matches `info.plist`, builds `Vela.alfredworkflow` with `scripts/build.sh --release`, and attaches it to the tag's GitHub release. When there's no release yet, it makes one, with the version's section of `CHANGELOG.md` as its notes (`scripts/release-notes.sh 1.1.1` prints them); a release that's already there keeps its notes. Every release has exactly one `Vela.alfredworkflow`, which Vela downloads by that name.
+5. **Bundle the new release in Vela:** in Vela's repository, `scripts/update-alfred-workflow.sh --release v1.1.1`.
+6. **Tell the Alfred Gallery,** once it lists the workflow: **the Gallery doesn't pull from GitHub releases**, so its users get a new version only after an **Update Existing Workflow** issue on [alfredapp/gallery-edits](https://github.com/alfredapp/gallery-edits), with the workflow's Gallery page, the version and the list of changes (`scripts/release-notes.sh 1.1.1`). When the About or the screenshots changed, also open a pull request that replaces `workflows/r3volution11/vela/` with the contents of `build/gallery` from step 3: `readme.md` (the About, from `info.plist`), `icon.png` (256 × 256, made with `sips`) and `images/`. See [Alfred Gallery](#alfred-gallery).
 
-## Working across Vela and this workflow
+## Working Across Vela and This Workflow
 
 The workflow talks to Vela only through Vela's AppleScript dictionary ([`Vela/Vela.sdef`](https://github.com/r3volution11/Vela-IRC/blob/next/Vela/Vela.sdef) in Vela's repository) and its `vela://` links. `vela-terms.json` lists every term it uses.
 
@@ -147,17 +152,17 @@ The workflow talks to Vela only through Vela's AppleScript dictionary ([`Vela/Ve
 
 The [Alfred Gallery](https://alfred.app) lists workflows by invitation. Nothing has been submitted yet.
 
-**How it works:**
+**How It Works:**
 
 1. **The forum first.** Post the workflow, with the screenshots, on the Alfred forum's [Share your Workflows](https://www.alfredforum.com/forum/3-share-your-workflows/) board. If the Alfred team wants it in the Gallery, they invite you; submit only when invited.
 2. **When invited,** two things on [alfredapp/gallery-edits](https://github.com/alfredapp/gallery-edits):
    - a pull request, “Add r3volution11/vela”, adding `workflows/r3volution11/vela/`: copy `build/gallery` from a release build (`scripts/build.sh --release`), which is exactly that folder: `readme.md` (the About), `icon.png` (256 × 256) and `images/`;
    - an issue with the **Submit New Workflow** form, linking this repository and the forum topic.
-3. **Every later version** needs an **Update Existing Workflow** issue there, with the Gallery page, the version and a list of changes (its section of `CHANGELOG.md`). **The Gallery doesn't pull from this repository's GitHub releases:** the Alfred team publishes each version it's told about, and then Alfred offers the update to people who installed it from the Gallery. When the About or the screenshots change, a pull request updating `workflows/r3volution11/vela/` from `build/gallery` goes with the issue.
+3. **Every later version** needs an **Update Existing Workflow** issue there, with the Gallery page, the version and a list of changes (its section of `CHANGELOG.md`; see [Releasing](#releasing)). **The Gallery doesn't pull from this repository's GitHub releases:** the Alfred team publishes each version it's told about, and then Alfred offers the update to people who installed it from the Gallery. When the About or the screenshots change, a pull request updating `workflows/r3volution11/vela/` from `build/gallery` goes with the issue.
 
 Copies installed from GitHub or from Vela have the same bundle id (`io.github.r3volution11.Vela.alfred`), so Alfred treats them as the Gallery's workflow too.
 
-**What it has:**
+**What It Has:**
 
 - **Name:** Vela IRC. **Description:** “Jump to and message your IRC conversations” (the Gallery wants 3 to 8 words). **Category:** Productivity.
 - **Ready:** the About in the Gallery's style (it opens with “## Usage”, keys are in `<kbd>`, there's no Setup section, and nothing about Vela Dev), keywords of three letters or more in the Workflow's Configuration, a 256 × 256 icon in `build/gallery`, no binaries (only a script anyone can read), nothing downloaded or installed, no updater of its own, and no tracking.

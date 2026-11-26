@@ -13,7 +13,9 @@
 # scripts/*.test.mjs, which never talk to Vela). If one fails, nothing is
 # built. Every image the readme shows must be in images/: a release build
 # (--release) stops when one isn't, any other build only warns, so the
-# workflow builds before the screenshots are taken.
+# workflow builds before the screenshots are taken. --release also needs
+# CHANGELOG.md's section for the version, with its date
+# (scripts/release-notes.sh).
 #
 # The workflow it zips has info.plist (as Alfred writes it, XML), icon.png,
 # icons/*.png, images/* and scripts/vela.js, and nothing else. Its version
@@ -34,7 +36,8 @@
 # Options:
 #   --output <file>   Where to write the workflow (default: build/Vela.alfredworkflow).
 #   --skip-tests      Don't run the tests (the other checks still run).
-#   --release         Stop if an image the readme shows isn't in images/.
+#   --release         Stop if an image the readme shows isn't in images/, or
+#                     CHANGELOG.md has no dated section for the version.
 set -euo pipefail
 invoked_from=$PWD
 cd "${0:A:h}/.."
@@ -52,7 +55,7 @@ while (( $# )); do
       shift ;;
     --skip-tests) run_tests=0 ;;
     --release) release=1 ;;
-    -h|--help) sed -n '2,37p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,40p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) print -u2 -r -- "Unknown option: $1"; exit 2 ;;
   esac
   shift
@@ -71,6 +74,9 @@ version=$(plutil -extract version raw info.plist 2>/dev/null) || fail "info.plis
 [[ "$version" =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ]] || fail "info.plist's version is \"$version\", not a version like 1.0.0."
 readme=$(plutil -extract readme raw info.plist 2>/dev/null) || fail "info.plist has no readme (the workflow's About)."
 [[ -n "${readme//[[:space:]]/}" ]] || fail "info.plist's readme (the workflow's About) is empty."
+if (( release )); then
+  scripts/release-notes.sh "$version" >/dev/null || fail "A release needs its notes in CHANGELOG.md (above)."
+fi
 
 # Every image the readme shows, as ![…](path) or <img src="path">: local
 # ones must be in images/, which goes in the workflow and the Gallery.

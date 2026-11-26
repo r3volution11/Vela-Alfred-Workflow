@@ -1,5 +1,5 @@
 {
-  "$comment": "The parts of Vela's AppleScript dictionary (Vela/Vela.sdef in r3volution11/Vela-IRC) that scripts/vela.js uses. scripts/check-vela-terms.mjs checks that Vela.sdef has each one; test/dictionary.test.mjs checks that vela.js uses nothing that isn't here. See the README's \"Working across Vela and this workflow\".",
+  "$comment": "The parts of Vela's AppleScript dictionary (Vela/Vela.sdef in r3volution11/Vela-IRC) that scripts/vela.js uses. scripts/check-vela-terms.mjs checks that Vela.sdef has each one; test/dictionary.test.mjs checks that vela.js uses nothing that isn't here. See the README's \"Working Across Vela and This Workflow\".",
   "classes": {
     "application": {
       "properties": ["scripting version"],
