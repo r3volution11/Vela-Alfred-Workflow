@@ -34,7 +34,7 @@
 				<key>modifiers</key>
 				<integer>1048576</integer>
 				<key>modifiersubtext</key>
-				<string>Catch me up on this conversation</string>
+				<string>Catch Me Up on this conversation</string>
 				<key>vitoclose</key>
 				<false/>
 			</dict>
@@ -204,7 +204,7 @@
 				<key>skipuniversalaction</key>
 				<true/>
 				<key>subtext</key>
-				<string>Mentions and unread first · ↩ open · ⌘↩ catch up · ⌥↩ Recap · ⌃↩ write · ⇧↩ mark read</string>
+				<string>Mentions and unread first · ↩ open · ⌘↩ Catch Me Up · ⌥↩ Recap · ⌃↩ write · ⇧↩ mark read</string>
 				<key>title</key>
 				<string>Vela: channels and conversations</string>
 				<key>type</key>

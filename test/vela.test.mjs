@@ -257,6 +257,7 @@ describe("results", () => {
     assert.equal(item.icon.path, "icons/channel-mention.png");
     assert.equal(item.text.copy, "vela://open?id=L%2F%23vela");
     assert.equal(item.variables.vela_action, "open");
+    assert.equal(item.mods.cmd.subtitle, "Catch Me Up on #vela");
     const actions = Object.fromEntries(Object.entries(item.mods).map(([key, mod]) => [key, mod.variables.vela_action]));
     assert.deepEqual(actions, { cmd: "catchup", alt: "recap", ctrl: "write", shift: "markread" });
     // A modifier's variables replace the item's, so each carries the conversation.
@@ -431,9 +432,11 @@ describe("notifications", () => {
     const result = note(plain.failureNotification("send", vela, { number: 1003, message: "Error: You're not in #vela on Libera.Chat." }, info));
     assert.equal(result.variables.notification_title, "Couldn't send to #vela");
     assert.equal(result.arg, "You're not in #vela on Libera.Chat.");
+    // Vela 1.5 says "Catch me up": the notification spells it Catch Me Up.
     const off = note(plain.failureNotification("catchup", vela, { number: 1007, message: "Catch me up is turned off in Vela's settings." }, info));
-    assert.equal(off.variables.notification_title, "Couldn't catch you up on #vela");
-    assert.equal(off.arg, "Catch me up is turned off in Vela's settings.");
+    assert.equal(off.variables.notification_title, "Couldn't open Catch Me Up for #vela");
+    assert.equal(off.arg, "Catch Me Up is turned off in Vela's settings.");
+    assert.equal(note(plain.failureNotification("catchup", null, { number: 1010 }, info)).variables.notification_title, "Couldn't open Catch Me Up");
   });
 
   test("macOS's errors are put in words", () => {

@@ -245,7 +245,7 @@ function noModifiers(subtitle) {
   return { cmd: mod, alt: mod, ctrl: mod, shift: mod };
 }
 
-/** A conversation's result: ↩ open, ⌘ Catch me up, ⌥ Recap, ⌃ write, ⇧ mark read. */
+/** A conversation's result: ↩ open, ⌘ Catch Me Up, ⌥ Recap, ⌃ write, ⇧ mark read. */
 function conversationItem(conversation, info) {
   const name = conversation.name;
   const writable = conversation.kind === "private" || conversation.joined;
@@ -260,7 +260,7 @@ function conversationItem(conversation, info) {
     text: { copy: conversationLink(info, conversation.id), largetype: `${name} on ${conversation.network}` },
     variables: variablesFor("open", conversation),
     mods: {
-      cmd: { arg: conversation.id, subtitle: `Catch me up on ${name}`, variables: variablesFor("catchup", conversation) },
+      cmd: { arg: conversation.id, subtitle: `Catch Me Up on ${name}`, variables: variablesFor("catchup", conversation) },
       alt: { arg: conversation.id, subtitle: `Open a Recap of ${name}`, variables: variablesFor("recap", conversation) },
       ctrl: writable
         ? { arg: conversation.id, subtitle: `Write a message to ${name}…`, variables: variablesFor("write", conversation) }
@@ -341,9 +341,13 @@ function listFeedback(conversations, info) {
 
 // ---------------------------------------------------------------- problems
 
-/** The text of an error, without the "Error: " JXA puts before it. */
+/**
+ * The text of an error, without the "Error: " JXA puts before it, and with
+ * Catch Me Up spelled as the workflow spells it (Vela 1.5 says "Catch me
+ * up is turned off in Vela's settings.").
+ */
 function cleanMessage(message) {
-  return String(message || "").replace(/^(\s*Error:\s*)+/, "").trim();
+  return String(message || "").replace(/^(\s*Error:\s*)+/, "").replace(/\bCatch me up\b/g, "Catch Me Up").trim();
 }
 
 /**
@@ -493,7 +497,7 @@ function outdatedText(info) {
 function failureTitle(action, name) {
   switch (action) {
     case "open": return name ? `Couldn't show ${name}` : "Couldn't show that conversation";
-    case "catchup": return name ? `Couldn't catch you up on ${name}` : "Couldn't catch you up";
+    case "catchup": return name ? `Couldn't open Catch Me Up for ${name}` : "Couldn't open Catch Me Up";
     case "recap": return "Couldn't open a Recap";
     case "markread": return name ? `Couldn't mark ${name} read` : "Couldn't mark that read";
     case "markallread": return "Couldn't mark everything read";
@@ -557,7 +561,7 @@ function successNotification(action, conversation, result) {
         count ? `${plural(count, "conversation", "conversations")} had something unread.` : "Nothing was unread.");
     }
     default:
-      // Showing, Catch me up, Recap and drafts bring Vela forward: that says it.
+      // Showing, Catch Me Up, Recap and drafts bring Vela forward: that says it.
       return QUIET;
   }
 }

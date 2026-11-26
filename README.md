@@ -1,6 +1,6 @@
 # Vela for Alfred
 
-Jump to a channel or private conversation in [Vela](https://velairc.app), send a message, and open Catch me up or a Recap, from Alfred. Needs Vela 1.5 or later and Alfred 5 or later with the Powerpack.
+Jump to a channel or private conversation in [Vela](https://velairc.app), send a message, and open Catch Me Up or a Recap, from Alfred. Needs Vela 1.5 or later and Alfred 5 or later with the Powerpack.
 
 ## Setup
 
@@ -11,7 +11,7 @@ The first time the workflow lists your conversations, macOS asks: “Alfred want
 Search your channels and private conversations via the `vela` keyword. Mentions come first, then what's unread, then the rest, with each one's network and unread and mention counts. Type to filter by name or network, or `vela unread` for what's waiting.
 
 * <kbd>↩</kbd> Show it in Vela.
-* <kbd>⌘</kbd><kbd>↩</kbd> Catch me up on it.
+* <kbd>⌘</kbd><kbd>↩</kbd> Catch Me Up on it.
 * <kbd>⌥</kbd><kbd>↩</kbd> Open a Recap of it.
 * <kbd>⌃</kbd><kbd>↩</kbd> Write a message to it. Type the message, then <kbd>↩</kbd> sends it, or <kbd>⌘</kbd><kbd>↩</kbd> puts it in Vela's message box instead, without sending it.
 * <kbd>⇧</kbd><kbd>↩</kbd> Mark it read.
@@ -44,7 +44,7 @@ Every step runs `scripts/vela.js`, one JavaScript for Automation script, with `/
 | Every action (Run Script) | `vela.js act` | Asks for Vela's `scripting version`, then sends what the result asked for, from the `vela_action` variable: `show`, `catch up`, `open recap`, `mark read`, `mark all read`, `send message … to …` or `draft message … to …`, each to `conversation id "…"`. Then Alfred posts a notification, only when there's something to say: what was sent, what was marked read, or what went wrong. |
 | `vsearch` keyword, Universal Action (Run Script) | `vela.js search "<text>"` | Opens `vela://search?q=…`. Links need no permission and open Vela if it's closed. |
 
-It never launches Vela to list things: if Vela isn't running, the list says so, and ↩ opens it. Errors from Vela's dictionary (velairc.app/guide/automation#errors) become a result or a notification in words: not connected, not in that channel, Catch me up turned off, Apple Intelligence unavailable, still starting (the list asks again every second), and macOS's own (Automation not allowed, no answer).
+It never launches Vela to list things: if Vela isn't running, the list says so, and ↩ opens it. Errors from Vela's dictionary (velairc.app/guide/automation#errors) become a result or a notification in words: not connected, not in that channel, Catch Me Up turned off, Apple Intelligence unavailable, still starting (the list asks again every second), and macOS's own (Automation not allowed, no answer).
 
 Vela raises its `scripting version` only for changes that could break workflows and extensions. A Vela without one (older than 1.5), or with a lower one than the workflow needs (`REQUIRED_SCRIPTING_VERSION` in `vela.js`, now 1), gets “This workflow needs Vela 1.5 or later” instead of an error.
 
@@ -97,11 +97,11 @@ With Vela Dev running (`scripts/run.sh --dev` in Vela's repository), and the wor
 1. Import `build/Vela.alfredworkflow`. Alfred asks for the configuration: keep the keywords, choose **Vela Dev**.
 2. Type `vela`. macOS asks whether Alfred may control Vela Dev: **Allow**. The list shows mentions, then unread, then the rest, with networks and counts.
 3. Type a few letters of a channel and of a network; then `vela unread`.
-4. On a channel: ↩ shows it; ⌘↩ opens Catch me up; ⌥↩ opens a Recap; ⇧↩ marks it read (a notification says so); ⌘C copies its `vela-dev://` link.
+4. On a channel: ↩ shows it; ⌘↩ opens Catch Me Up; ⌥↩ opens a Recap; ⇧↩ marks it read (a notification says so); ⌘C copies its `vela-dev://` link.
 5. ⌃↩ on a channel you're in, type a message, ↩: it's sent, and a notification shows it. Again with ⌘↩: it's in the message box, not sent. ⌃↩ on a channel you've left says you're not in it.
 6. `vela catch`, `vela recap`, `vela mark`: Catch Me Up, Open Recap, Mark All Read.
 7. `vsearch release notes`, and the **Search in Vela** Universal Action on selected text: message search opens.
-8. Errors: send to a channel on a network you've disconnected (a notification says you're not connected); turn off Catch me up in **Settings → Intelligence** and try ⌘↩; quit Vela Dev and type `vela` (“Vela Dev isn't running”, ↩ opens it); while it starts, the list says so and fills in.
+8. Errors: send to a channel on a network you've disconnected (a notification says you're not connected); turn off Catch Me Up in **Settings → Intelligence** and try ⌘↩; quit Vela Dev and type `vela` (“Vela Dev isn't running”, ↩ opens it); while it starts, the list says so and fills in.
 9. In **System Settings → Privacy & Security → Automation**, turn off Vela Dev under Alfred, and type `vela`: the result offers to open those settings.
 10. With a Vela Dev built from before `scripting version` (or `REQUIRED_SCRIPTING_VERSION` raised in `vela.js`), type `vela`: “This workflow needs Vela 1.5 or later”.
 11. Switch the configuration to **Vela** and repeat 2 and 4 with your everyday Vela, if you like.
@@ -136,12 +136,12 @@ The workflow talks to Vela only through Vela's AppleScript dictionary ([`Vela/Ve
 What a Gallery submission needs, and where it stands. Nothing has been submitted.
 
 - **Ready:** the About text (above, in the Gallery's style), keywords of three letters or more that you can change, a Workflow's Configuration rather than environment variables, a 512 × 512 icon, no binaries (only a script anyone can read), nothing downloaded or installed, no updater of its own, no tracking, and its own repository with one `Vela.alfredworkflow` in each GitHub release.
-- **Description** (one line): “Jump to a channel or private conversation in Vela, send a message, and open Catch me up or a Recap.”
+- **Description** (one line): “Jump to a channel or private conversation in Vela, send a message, and open Catch Me Up or a Recap.”
 - **Category:** Productivity.
 - **To do:**
   1. Screenshots, per the Gallery's guide (alfred.app/submit/screenshots): the Alfred window only, with its shadow and no wallpaper, nothing from other workflows, and realistic data (Vela's demo networks, `--demo`). Put them in `images/about/` and add them to the About under each paragraph they illustrate:
      - `vela` with mentions, unread and the rest (`conversations.png`);
-     - a result with ⌘ held, showing “Catch me up on #…” (`modifiers.png`);
+     - a result with ⌘ held, showing “Catch Me Up on #…” (`modifiers.png`);
      - the write step with a message typed (`write.png`);
      - `vela catch` or `vela mark` (`commands.png`);
      - `vsearch` with words typed (`search.png`).
