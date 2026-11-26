@@ -813,14 +813,18 @@ describe("Vela Dev", () => {
     assert.deepEqual(json(action.calls), [VERSION_READ, ["show", { specifier: "conversation", id: "L/#vela" }]]);
   });
 
-  test("vela_app overrides the choice, offers no switch, and saves nothing", () => {
+  test("vela_app set to Vela Dev overrides the choice, offers no switch, and saves nothing", () => {
     const dev = listed({ env: { vela_app: VELA_DEV }, running: [VELA, VELA_DEV], state: SEEN });
     assert.deepEqual(dev.applications, [VELA_DEV]);
     assert.equal(titles(dev.feedback).at(-1), "Mark All Read");
     assert.match(dev.feedback.items[0].subtitle, /^Vela Dev · /);
-    const vela = listed({ env: { vela_app: "vela" }, running: [VELA, VELA_DEV], state: CHOSEN });
-    assert.deepEqual(vela.applications, [VELA]);
-    assert.equal(titles(vela.feedback).at(-1), "Mark All Read");
+    // Plain Vela, which 1.0.0's App setting saved and Alfred may still pass
+    // along, is no override: the saved choice and the switch still apply.
+    for (const value of [VELA, "vela"]) {
+      const old = listed({ env: { vela_app: value }, running: [VELA, VELA_DEV], state: CHOSEN });
+      assert.deepEqual(old.applications, [VELA_DEV]);
+      assert.equal(titles(old.feedback).at(-1), "Use Vela");
+    }
     const fresh = listed({ env: { vela_app: VELA_DEV }, running: [VELA_DEV] });
     assert.equal(fresh.files.size, 0);
     assert.deepEqual(fresh.asked, [["running", VELA_DEV]], "only whether the app it talks to is running");

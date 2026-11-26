@@ -15,7 +15,7 @@ Ready for the Alfred Gallery.
 
 - `scripts/build.sh` puts `images/` in the workflow, and also writes `build/gallery`: the About as `readme.md`, a 256 × 256 `icon.png` and `images/`, exactly what the Alfred Gallery takes.
 - A screenshot the About shows that isn't in `images/` is a warning, and stops a release build (`--release`), as does a version without a dated section here.
-- The `vela_app` environment variable still picks Vela or Vela Dev, and overrides the switch.
+- The `vela_app` environment variable set to Vela Dev still overrides the switch. Any other value is ignored, so the plain Vela that 1.0.0's App setting saved can't hide the switch after an update.
 - GitHub releases take their notes from this changelog (`scripts/release-notes.sh`).
 
 ## 1.0.0 - 2026-11-23

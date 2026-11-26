@@ -54,14 +54,16 @@ const APPS = {
 // that changes: never on a Mac that hasn't run Vela Dev. If Vela Dev is
 // chosen but no longer installed, the workflow talks to Vela.
 //
-// The vela_app environment variable overrides all that (for working on
-// the workflow, and the tests): a bundle id, or "vela" or "dev".
+// The vela_app environment variable set to Vela Dev (its bundle id, or
+// "dev") overrides all that, for working on the workflow and the tests.
+// Any other value is ignored: 1.0.0's App setting saved plain Vela as
+// its default, and Alfred may still pass that along after an update.
 
 const STATE_FILE = "state.json";
 
-/** Whether the vela_app environment variable picks the app. */
+/** Whether the vela_app environment variable picks Vela Dev. */
 function hasOverride(env) {
-  return String((env && env.vela_app) || "").trim() !== "";
+  return isDev(appInfo(env));
 }
 
 /** Vela or Vela Dev, from the vela_app environment variable (Vela without one). */
