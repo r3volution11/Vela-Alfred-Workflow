@@ -512,32 +512,6 @@
 			<key>variable</key>
 			<string>search_keyword</string>
 		</dict>
-		<dict>
-			<key>config</key>
-			<dict>
-				<key>default</key>
-				<string>io.github.r3volution11.Vela</string>
-				<key>pairs</key>
-				<array>
-					<array>
-						<string>Vela</string>
-						<string>io.github.r3volution11.Vela</string>
-					</array>
-					<array>
-						<string>Vela Dev</string>
-						<string>io.github.r3volution11.Vela.dev</string>
-					</array>
-				</array>
-			</dict>
-			<key>description</key>
-			<string>Vela Dev is Vela's development build, for working on Vela itself. Leave this on Vela.</string>
-			<key>label</key>
-			<string>App</string>
-			<key>type</key>
-			<string>popupbutton</string>
-			<key>variable</key>
-			<string>vela_app</string>
-		</dict>
 	</array>
 	<key>variablesdontexport</key>
 	<array/>

@@ -23,13 +23,13 @@ Search your messages in Vela via the `vsearch` keyword.
 
 Alternatively, search for selected text via the Universal Action.
 
-The keywords and which Vela to talk to (Vela, or the Vela Dev development build) are in the [Workflow's Configuration](https://www.alfredapp.com/help/workflows/user-configuration/).
+The keywords are in the [Workflow's Configuration](https://www.alfredapp.com/help/workflows/user-configuration/).
 
 <!-- end of the workflow's About: scripts/build.sh puts everything above, from "## Setup", in info.plist's readme. -->
 
 ## Install
 
-Download **Vela.alfredworkflow** from the [latest release](https://github.com/r3volution11/vela-alfred-workflow/releases/latest) and double-click it. Or install it from Vela, in **Settings → Integrations**. Alfred asks for the keywords and the app; the defaults are `vela`, `vsearch` and Vela. The [Alfred & Raycast guide](https://velairc.app/guide/alfred-and-raycast) has the details.
+Download **Vela.alfredworkflow** from the [latest release](https://github.com/r3volution11/vela-alfred-workflow/releases/latest) and double-click it. Or install it from Vela, in **Settings → Integrations**. Alfred asks for the keywords; the defaults are `vela` and `vsearch`. The [Alfred & Raycast guide](https://velairc.app/guide/alfred-and-raycast) has the details.
 
 To update it, do the same with a newer release.
 
@@ -48,7 +48,15 @@ It never launches Vela to list things: if Vela isn't running, the list says so, 
 
 Vela raises its `scripting version` only for changes that could break workflows and extensions. A Vela without one (older than 1.5), or with a lower one than the workflow needs (`REQUIRED_SCRIPTING_VERSION` in `vela.js`, now 1), gets “This workflow needs Vela 1.5 or later” instead of an error.
 
-The **App** setting (`vela_app`) is a bundle id: `io.github.r3volution11.Vela` (Vela) or `io.github.r3volution11.Vela.dev` (Vela Dev, which answers `vela-dev://` links).
+### Vela Dev
+
+Vela Dev is Vela's development build (`io.github.r3volution11.Vela.dev`, which answers `vela-dev://` links), for working on Vela itself. The workflow offers it only on a Mac that has it, so nobody else ever sees it:
+
+- **When it's offered:** macOS knows Vela Dev (`NSWorkspace`'s `URLForApplicationWithBundleIdentifier` finds it), and the workflow has seen it running at least once. Every run of the workflow checks whether Vela Dev is running (`NSRunningApplication`, which sends it nothing) until it has seen it once. After that, the `vela` list ends with **Use Vela Dev**, after Mark All Read, and `vela dev` finds it.
+- **Switching:** **Use Vela Dev** makes every step talk to Vela Dev: the list, the actions, writing and `vsearch`. While it does, each conversation's subtitle starts with “Vela Dev”, and the list ends with **Use Vela**, which switches back. Vela's own list never mentions Vela Dev. When Vela Dev is chosen but isn't running or is too old, **Use Vela** follows the result that says so.
+- **If Vela Dev goes away:** chosen but no longer installed, the workflow talks to Vela and doesn't offer the switch. The choice is kept, so building Vela Dev again brings it back.
+- **What it remembers** is `state.json` in the workflow's data folder (`$alfred_workflow_data`: `~/Library/Application Support/Alfred/Workflow Data/io.github.r3volution11.Vela.alfred/`), such as `{"devSeen":true,"useDev":false}`. It's written only when that changes, and the folder is made then: on a Mac that has never run Vela Dev, nothing is written. Delete it to forget Vela Dev.
+- **The `vela_app` environment variable overrides all this,** for working on the workflow and for the tests: `io.github.r3volution11.Vela` or `vela` for Vela, `io.github.r3volution11.Vela.dev` or `dev` for Vela Dev. With it set, the workflow talks to that app, doesn't offer the switch, and doesn't read or write `state.json`. Set it among the workflow's environment variables in Alfred's workflow editor, and take it out again before you export the workflow.
 
 ## Files
 
@@ -88,14 +96,14 @@ When there's a Vela.sdef on your Mac, two more tests check against it: every ter
 
 ### In Alfred
 
-To work on the workflow in Alfred, build it, double-click `build/Vela.alfredworkflow`, and choose **Vela Dev** as the app, so your everyday Vela is never involved. Alfred keeps its own copy: after a change, build and import it again, or copy your edits from Alfred's workflow editor back into `info.plist` (keep it XML: `plutil -convert xml1 info.plist`).
+To work on the workflow in Alfred, build it, double-click `build/Vela.alfredworkflow`, and use Vela Dev, so your everyday Vela is never involved: with Vela Dev running, type `vela`, then choose **Use Vela Dev** at the end of the list. Alfred keeps its own copy: after a change, build and import it again, or copy your edits from Alfred's workflow editor back into `info.plist` (keep it XML: `plutil -convert xml1 info.plist`).
 
 ### Testing by hand
 
-With Vela Dev running (`scripts/run.sh --dev` in Vela's repository), and the workflow set to **Vela Dev**:
+With Vela Dev running (`scripts/run.sh --dev` in Vela's repository):
 
-1. Import `build/Vela.alfredworkflow`. Alfred asks for the configuration: keep the keywords, choose **Vela Dev**.
-2. Type `vela`. macOS asks whether Alfred may control Vela Dev: **Allow**. The list shows mentions, then unread, then the rest, with networks and counts.
+1. Import `build/Vela.alfredworkflow`. Alfred asks for the configuration: keep the keywords.
+2. Type `vela`: the list ends with **Use Vela Dev**. Choose it (a notification says so), and type `vela` again. macOS asks whether Alfred may control Vela Dev: **Allow**. The list shows mentions, then unread, then the rest, with networks and counts, each subtitle starting with “Vela Dev”, and ends with **Use Vela**.
 3. Type a few letters of a channel and of a network; then `vela unread`.
 4. On a channel: ↩ shows it; ⌘↩ opens Catch Me Up; ⌥↩ opens a Recap; ⇧↩ marks it read (a notification says so); ⌘C copies its `vela-dev://` link.
 5. ⌃↩ on a channel you're in, type a message, ↩: it's sent, and a notification shows it. Again with ⌘↩: it's in the message box, not sent. ⌃↩ on a channel you've left says you're not in it.
@@ -104,7 +112,8 @@ With Vela Dev running (`scripts/run.sh --dev` in Vela's repository), and the wor
 8. Errors: send to a channel on a network you've disconnected (a notification says you're not connected); turn off Catch Me Up in **Settings → Intelligence** and try ⌘↩; quit Vela Dev and type `vela` (“Vela Dev isn't running”, ↩ opens it); while it starts, the list says so and fills in.
 9. In **System Settings → Privacy & Security → Automation**, turn off Vela Dev under Alfred, and type `vela`: the result offers to open those settings.
 10. With a Vela Dev built from before `scripting version` (or `REQUIRED_SCRIPTING_VERSION` raised in `vela.js`), type `vela`: “This workflow needs Vela 1.5 or later”.
-11. Switch the configuration to **Vela** and repeat 2 and 4 with your everyday Vela, if you like.
+11. Choose **Use Vela** at the end of the list (with Vela Dev closed, it follows “Vela Dev isn't running”): the list is Vela's again, with no “Vela Dev” in it, and ends with **Use Vela Dev**. Repeat 4 with your everyday Vela, if you like.
+12. On a Mac or user account that has never run Vela Dev, `vela` never shows **Use Vela Dev**, and `~/Library/Application Support/Alfred/Workflow Data/io.github.r3volution11.Vela.alfred/` isn't made.
 
 ## Releasing
 

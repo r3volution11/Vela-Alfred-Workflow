@@ -1,27 +1,28 @@
-// Vela for Alfred: one JavaScript for Automation (JXA) script for every
-// step of the workflow. Alfred runs it from the workflow's folder as
+// Vela IRC, the Alfred workflow: one JavaScript for Automation (JXA) script
+// for every step of the workflow. Alfred runs it from the workflow's folder as
 //
 //     /usr/bin/osascript -l JavaScript ./scripts/vela.js <command> [argument]
 //
 // Commands:
 //   list          The vela keyword's Script Filter: your channels and private
 //                 conversations (mentions first, then unread, then the rest),
-//                 then Catch Me Up, Open Recap and Mark All Read. Alfred
-//                 filters them as you type.
+//                 then Catch Me Up, Open Recap and Mark All Read (and Use
+//                 Vela Dev, or Use Vela, on a Mac that has run Vela Dev).
+//                 Alfred filters them as you type.
 //   write <text>  The step after ⌃↩: the message you're typing, which ↩
 //                 sends and ⌘↩ puts in Vela's message box instead.
 //   act [text]    Does what the chosen result asks, from the variables it
 //                 set: vela_action (open, catchup, recap, markread,
-//                 markallread, send, draft, launch, privacy, website) and
-//                 conversation_id. Prints {"alfredworkflow": …} with what the
+//                 markallread, send, draft, launch, privacy, website, usedev,
+//                 usevela) and conversation_id. Prints {"alfredworkflow": …} with what the
 //                 notification after it says, or nothing to say.
 //   search <text> Opens Vela's message search on the words, with a vela://
 //                 link: it needs no permission, and opens Vela if it's closed.
 //
 // It talks to Vela through Vela's AppleScript dictionary (Vela/Vela.sdef in
 // Vela's repository; velairc.app/guide/automation), by bundle id, so the
-// app's name doesn't matter. The Workflow's Configuration picks Vela or
-// Vela Dev (vela_app). Listing never launches Vela: macOS is asked whether
+// app's name doesn't matter: Vela, or Vela Dev when you chose it ("the
+// apps", below). Listing never launches Vela: macOS is asked whether
 // it's running first, which sends Vela nothing. Reading the list takes one
 // Apple event per property, however many conversations you have.
 //
@@ -44,11 +45,69 @@ const APPS = {
   dev: { bundleID: "io.github.r3volution11.Vela.dev", name: "Vela Dev", scheme: "vela-dev" },
 };
 
-/** Vela or Vela Dev, from the Workflow's Configuration (vela_app). */
+// Vela Dev is Vela's development build, for working on Vela itself. The
+// workflow offers it only on a Mac that has it: macOS knows the app, and the
+// workflow has seen it running at least once. Then the list ends with Use
+// Vela Dev (or Use Vela, while Vela Dev is the one). What the workflow
+// remembers, whether it has seen Vela Dev and whether you chose it, is
+// state.json in its data folder ($alfred_workflow_data), written only when
+// that changes: never on a Mac that hasn't run Vela Dev. If Vela Dev is
+// chosen but no longer installed, the workflow talks to Vela.
+//
+// The vela_app environment variable overrides all that (for working on
+// the workflow, and the tests): a bundle id, or "vela" or "dev".
+
+const STATE_FILE = "state.json";
+
+/** Whether the vela_app environment variable picks the app. */
+function hasOverride(env) {
+  return String((env && env.vela_app) || "").trim() !== "";
+}
+
+/** Vela or Vela Dev, from the vela_app environment variable (Vela without one). */
 function appInfo(env) {
   const value = String((env && env.vela_app) || "").trim().toLowerCase();
   const dev = [APPS.dev.bundleID.toLowerCase(), "dev", "vela-dev", "vela dev"].includes(value);
   return dev ? APPS.dev : APPS.vela;
+}
+
+function isDev(info) {
+  return info.bundleID === APPS.dev.bundleID;
+}
+
+/** What state.json says, with anything missing or unreadable as false. */
+function parseState(text) {
+  let saved = null;
+  try {
+    saved = JSON.parse(String(text || ""));
+  } catch (error) {
+    saved = null;
+  }
+  return {
+    devSeen: Boolean(saved && saved.devSeen === true),
+    useDev: Boolean(saved && saved.useDev === true),
+  };
+}
+
+function stateText(state) {
+  return `${JSON.stringify({ devSeen: state.devSeen, useDev: state.useDev })}\n`;
+}
+
+/**
+ * Which app to talk to: { info, devAvailable, state }. `state` is
+ * state.json's, and `probe` asks macOS about Vela Dev, only as much as it
+ * needs to: whether it's running until it has been seen once, then whether
+ * it's installed. The state it returns is the one to save, if it changed.
+ */
+function chooseApp(env, state, probe) {
+  if (hasOverride(env)) return { info: appInfo(env), devAvailable: false, state };
+  const devSeen = state.devSeen || probe.devRunning();
+  const devAvailable = devSeen && probe.devInstalled();
+  return {
+    info: devAvailable && state.useDev ? APPS.dev : APPS.vela,
+    devAvailable,
+    state: devSeen === state.devSeen ? state : { ...state, devSeen },
+  };
 }
 
 /** A conversation's vela:// link, which shows it without asking for permission. */
@@ -245,14 +304,18 @@ function noModifiers(subtitle) {
   return { cmd: mod, alt: mod, ctrl: mod, shift: mod };
 }
 
-/** A conversation's result: ↩ open, ⌘ Catch Me Up, ⌥ Recap, ⌃ write, ⇧ mark read. */
+/**
+ * A conversation's result: ↩ open, ⌘ Catch Me Up, ⌥ Recap, ⌃ write, ⇧ mark
+ * read. Vela Dev's start their subtitles with "Vela Dev", so it's clear
+ * which Vela you're talking to; Vela's say nothing about it.
+ */
 function conversationItem(conversation, info) {
   const name = conversation.name;
   const writable = conversation.kind === "private" || conversation.joined;
   return {
     uid: conversation.id,
     title: name,
-    subtitle: subtitleFor(conversation),
+    subtitle: isDev(info) ? `${info.name} · ${subtitleFor(conversation)}` : subtitleFor(conversation),
     arg: conversation.id,
     match: matchFor(conversation),
     autocomplete: name,
@@ -315,8 +378,34 @@ function commandItems(conversations, info) {
   return [catchUp, recap, markAll];
 }
 
-/** The vela keyword's results, from the conversations Vela listed. */
-function listFeedback(conversations, info) {
+/**
+ * Use Vela Dev, or Use Vela while Vela Dev is the one: last in the list, and
+ * only on a Mac that has run Vela Dev ("the apps", above).
+ */
+function switchItem(info) {
+  const toDev = !isDev(info);
+  const action = toDev ? "usedev" : "usevela";
+  const title = toDev ? "Use Vela Dev" : "Use Vela";
+  return {
+    uid: "vela-switch-app",
+    title,
+    subtitle: toDev
+      ? "Talk to Vela Dev, Vela's development build, instead of Vela"
+      : "The workflow is talking to Vela Dev: go back to Vela",
+    arg: action,
+    match: toDev ? "use vela dev development build switch" : "use vela release switch back dev",
+    icon: { path: "icon.png" },
+    variables: variablesFor(action, null),
+    mods: noModifiers(`${title} has no other actions`),
+  };
+}
+
+/**
+ * The vela keyword's results, from the conversations Vela listed, with Use
+ * Vela Dev or Use Vela last when `devAvailable`.
+ */
+function listFeedback(conversations, info, devAvailable = false) {
+  const switching = devAvailable ? [switchItem(info)] : [];
   if (!conversations.length) {
     return {
       items: [{
@@ -326,7 +415,7 @@ function listFeedback(conversations, info) {
         icon: { path: "icon.png" },
         variables: variablesFor("launch", null),
         mods: noModifiers(`↩ shows ${info.name}`),
-      }],
+      }, ...switching],
     };
   }
   return {
@@ -335,7 +424,11 @@ function listFeedback(conversations, info) {
     // behind it when it's more than a few seconds old.
     skipknowledge: true,
     cache: { seconds: 5, loosereload: true },
-    items: [...sortConversations(conversations).map((c) => conversationItem(c, info)), ...commandItems(conversations, info)],
+    items: [
+      ...sortConversations(conversations).map((c) => conversationItem(c, info)),
+      ...commandItems(conversations, info),
+      ...switching,
+    ],
   };
 }
 
@@ -353,8 +446,16 @@ function cleanMessage(message) {
 /**
  * The result to show instead of the list: Vela isn't running, isn't
  * installed, is older than this workflow needs, or answered with an error.
+ * With `devAvailable`, Use Vela Dev or Use Vela follows it, so a Vela Dev
+ * that's closed or broken never leaves you without a way back to Vela.
  */
-function problemFeedback(problem, info) {
+function problemFeedback(problem, info, devAvailable = false) {
+  const feedback = problemOnly(problem, info);
+  if (devAvailable) feedback.items.push(switchItem(info));
+  return feedback;
+}
+
+function problemOnly(problem, info) {
   const item = (fields) => ({ icon: { path: "icon.png" }, mods: noModifiers(fields.subtitle), ...fields });
   switch (problem.kind) {
     case "notRunning":
@@ -367,21 +468,21 @@ function problemFeedback(problem, info) {
     case "notInstalled":
       return { items: [item({
         title: `${info.name} isn't installed`,
-        subtitle: info === APPS.dev
-          ? "Build it with scripts/run.sh --dev, or choose Vela in the Workflow's Configuration"
+        subtitle: isDev(info)
+          ? "Build it with scripts/run.sh --dev in Vela's repository"
           : "↩ Get Vela at velairc.app",
         arg: "website",
-        valid: info !== APPS.dev,
+        valid: !isDev(info),
         variables: { ...variablesFor("website", null), website_url: INSTALL_URL },
       })] };
     case "outdated":
       return { items: [item({
         title: `This workflow needs ${REQUIRED_VELA} or later`,
-        subtitle: info === APPS.dev
+        subtitle: isDev(info)
           ? "Your Vela Dev is older: build it again from Vela's next branch (scripts/run.sh --dev)"
           : `↩ How to update ${info.name}`,
         arg: "website",
-        valid: info !== APPS.dev,
+        valid: !isDev(info),
         variables: { ...variablesFor("website", null), website_url: UPDATES_URL },
       })] };
     default:
@@ -396,7 +497,7 @@ function problemFeedback(problem, info) {
       variables: variablesFor("privacy", null),
     })] };
   }
-  if (number === -600 || number === -609) return problemFeedback({ kind: "notRunning" }, info);
+  if (number === -600 || number === -609) return problemOnly({ kind: "notRunning" }, info);
   if (number === -1712) {
     return { items: [item({
       title: `${info.name} didn't answer`,
@@ -412,7 +513,7 @@ function problemFeedback(problem, info) {
       valid: false,
     })] };
   }
-  if (NOT_UNDERSTOOD.includes(number)) return problemFeedback({ kind: "outdated" }, info);
+  if (NOT_UNDERSTOOD.includes(number)) return problemOnly({ kind: "outdated" }, info);
   const detail = cleanMessage(problem.message);
   return { items: [item({
     title: `${info.name} couldn't list your conversations`,
@@ -424,8 +525,7 @@ function problemFeedback(problem, info) {
 // ---------------------------------------------------------------- writing
 
 /** The step after ⌃↩: what you're typing, to send (↩) or draft in Vela (⌘↩). */
-function writeFeedback(text, env) {
-  const info = appInfo(env);
+function writeFeedback(text, env, info = appInfo(env)) {
   const conversation = {
     id: String(env.conversation_id || ""),
     name: String(env.conversation_name || ""),
@@ -560,6 +660,10 @@ function successNotification(action, conversation, result) {
       return notification("Marked everything read",
         count ? `${plural(count, "conversation", "conversations")} had something unread.` : "Nothing was unread.");
     }
+    case "usedev":
+      return notification("Using Vela Dev", "The workflow talks to Vela Dev now, until you choose Use Vela.");
+    case "usevela":
+      return notification("Using Vela", "The workflow talks to Vela again.");
     default:
       // Showing, Catch Me Up, Recap and drafts bring Vela forward: that says it.
       return QUIET;
@@ -574,12 +678,57 @@ function environment() {
   return ObjC.deepUnwrap($.NSProcessInfo.processInfo.environment) || {};
 }
 
+function isRunning(info) {
+  ObjC.import("AppKit");
+  return $.NSRunningApplication.runningApplicationsWithBundleIdentifier(info.bundleID).count > 0;
+}
+
+/** Whether macOS (LaunchServices) knows the app. */
+function isInstalled(info) {
+  ObjC.import("AppKit");
+  return !$.NSWorkspace.sharedWorkspace.URLForApplicationWithBundleIdentifier(info.bundleID).isNil();
+}
+
 /** "running", "notRunning" or "notInstalled", asking macOS, not Vela. */
 function appState(info) {
-  ObjC.import("AppKit");
-  if ($.NSRunningApplication.runningApplicationsWithBundleIdentifier(info.bundleID).count > 0) return "running";
-  const url = $.NSWorkspace.sharedWorkspace.URLForApplicationWithBundleIdentifier(info.bundleID);
-  return url.isNil() ? "notInstalled" : "notRunning";
+  if (isRunning(info)) return "running";
+  return isInstalled(info) ? "notRunning" : "notInstalled";
+}
+
+/** state.json, from the workflow's data folder; all false without one. */
+function readState(env) {
+  const folder = String(env.alfred_workflow_data || "");
+  if (!folder) return parseState("");
+  const text = $.NSString.stringWithContentsOfFileEncodingError(`${folder}/${STATE_FILE}`, $.NSUTF8StringEncoding, $());
+  return parseState(text.isNil() ? "" : ObjC.unwrap(text));
+}
+
+/**
+ * Saves state.json, making the data folder if it isn't there yet. ($() is
+ * nil: JXA passes null as NSNull, which Foundation doesn't take for these.)
+ */
+function writeState(env, state) {
+  const folder = String(env.alfred_workflow_data || "");
+  if (!folder) return false;
+  $.NSFileManager.defaultManager.createDirectoryAtPathWithIntermediateDirectoriesAttributesError(folder, true, $(), $());
+  return $(stateText(state)).writeToFileAtomicallyEncodingError(`${folder}/${STATE_FILE}`, true, $.NSUTF8StringEncoding, $()) === true;
+}
+
+/**
+ * Which app this run talks to (chooseApp), asking macOS about Vela Dev and
+ * saving state.json when there's something new to remember. Without the
+ * vela_app override, that's one small file read and one or two questions
+ * to macOS: nothing is launched, and Vela Dev is sent nothing.
+ */
+function currentApp(env) {
+  if (hasOverride(env)) return chooseApp(env, parseState(""), null);
+  const state = readState(env);
+  const choice = chooseApp(env, state, {
+    devRunning: () => isRunning(APPS.dev),
+    devInstalled: () => isInstalled(APPS.dev),
+  });
+  if (choice.state !== state) writeState(env, choice.state);
+  return choice;
 }
 
 function openURL(url) {
@@ -625,20 +774,20 @@ function readConversations(app) {
 }
 
 function list(env) {
-  const info = appInfo(env);
+  const { info, devAvailable } = currentApp(env);
   const state = appState(info);
-  if (state !== "running") return problemFeedback({ kind: state }, info);
+  if (state !== "running") return problemFeedback({ kind: state }, info, devAvailable);
   try {
     const app = Application(info.bundleID);
-    if (!supportsScripting(scriptingVersion(app))) return problemFeedback({ kind: "outdated" }, info);
-    return listFeedback(readConversations(app), info);
+    if (!supportsScripting(scriptingVersion(app))) return problemFeedback({ kind: "outdated" }, info, devAvailable);
+    return listFeedback(readConversations(app), info, devAvailable);
   } catch (error) {
-    return problemFeedback({ kind: "error", ...scriptError(error) }, info);
+    return problemFeedback({ kind: "error", ...scriptError(error) }, info, devAvailable);
   }
 }
 
 function act(env, text) {
-  const info = appInfo(env);
+  const { info } = currentApp(env);
   const action = String(env.vela_action || "open");
   const conversation = {
     id: String(env.conversation_id || ""),
@@ -655,6 +804,11 @@ function act(env, text) {
     case "website":
       openURL(String(env.website_url || INSTALL_URL));
       return QUIET;
+    case "usedev":
+    case "usevela":
+      return writeState(env, { ...readState(env), useDev: action === "usedev" })
+        ? successNotification(action, conversation)
+        : notification("Couldn't switch", "The workflow couldn't save which Vela to use.");
     default:
       break;
   }
@@ -702,7 +856,7 @@ function act(env, text) {
 }
 
 function search(env, text) {
-  const info = appInfo(env);
+  const { info } = currentApp(env);
   if (!text.trim()) return notification(`Search ${info.name}`, "Type the words to search for.");
   return openURL(searchLink(info, text.trim()))
     ? QUIET
@@ -716,9 +870,9 @@ function run(argv) {
   const env = environment();
   switch (command) {
     case "list": return JSON.stringify(list(env));
-    case "write": return JSON.stringify(writeFeedback(String(argument), env));
+    case "write": return JSON.stringify(writeFeedback(String(argument), env, currentApp(env).info));
     case "act": return JSON.stringify(act(env, String(argument)));
     case "search": return JSON.stringify(search(env, String(argument)));
-    default: return JSON.stringify(notification("Vela for Alfred", `Unknown command “${command}”.`));
+    default: return JSON.stringify(notification("Vela IRC", `Unknown command “${command}”.`));
   }
 }
