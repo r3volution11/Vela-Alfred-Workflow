@@ -914,6 +914,37 @@ describe("info.plist", () => {
     assert.deepEqual(keywords.sort(), ["{var:search_keyword}", "{var:vela_keyword}"]);
   });
 
+  test("its name, and a description of 3 to 8 words, as the Alfred Gallery has them", () => {
+    assert.equal(plist.name, "Vela IRC");
+    // Vela bundles the workflow by this id, and the Gallery knows it by it.
+    assert.equal(plist.bundleid, "io.github.r3volution11.Vela.alfred");
+    const words = plist.description.trim().split(/\s+/);
+    assert.ok(words.length >= 3 && words.length <= 8, `${words.length} words: ${plist.description}`);
+  });
+
+  test("the About (readme) is in the Alfred Gallery's style", () => {
+    const readme = plist.readme;
+    assert.match(readme, /^## Usage\n/, "it opens with ## Usage");
+    assert.doesNotMatch(readme, /^#+ Setup/im, "no Setup section");
+    assert.doesNotMatch(readme, /Vela Dev|vela-dev|vela_app/, "nothing for working on Vela");
+    assert.match(readme, /<kbd>⌘<\/kbd><kbd>↩<\/kbd>/);
+    assert.doesNotMatch(readme.replace(/<kbd>[^<]+<\/kbd>/g, ""), /[⌘⌥⌃⇧↩]/, "every key in <kbd>");
+    assert.match(readme, /Workflow's Configuration/);
+    const images = [...readme.matchAll(/!\[[^\]]*\]\(([^)\s]+)\)/g)].map((match) => match[1]);
+    assert.ok(images.length > 0);
+    // scripts/build.sh checks that they're there.
+    for (const image of images) assert.match(image, /^images\/[a-z0-9-]+\.png$/);
+  });
+
+  test("Catch Me Up is spelled so", () => {
+    for (const file of ["info.plist", "README.md", "CHANGELOG.md"]) {
+      const path = join(workflow, file);
+      if (!existsSync(path)) continue;
+      const spellings = readFileSync(path, "utf8").match(/catch me up/gi) ?? [];
+      assert.deepEqual(spellings.filter((spelling) => spelling !== "Catch Me Up"), [], file);
+    }
+  });
+
   test("the workflow's icon is at least 256 × 256", () => {
     const png = readFileSync(join(workflow, "icon.png"));
     assert.ok(png.readUInt32BE(16) >= 256 && png.readUInt32BE(20) >= 256);

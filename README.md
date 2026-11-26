@@ -1,6 +1,6 @@
-# Vela for Alfred
+# Vela IRC for Alfred
 
-Jump to a channel or private conversation in [Vela](https://velairc.app), send a message, and open Catch Me Up or a Recap, from Alfred. Needs Vela 1.5 or later and Alfred 5 or later with the Powerpack.
+**Vela IRC**, an Alfred workflow for [Vela](https://velairc.app), the native macOS IRC client: jump to a channel or private conversation, send a message, and open Catch Me Up or a Recap, from Alfred. Needs Vela 1.5 or later and Alfred 5 or later with the Powerpack.
 
 ## Setup
 
@@ -25,7 +25,7 @@ Alternatively, search for selected text via the Universal Action.
 
 The keywords are in the [Workflow's Configuration](https://www.alfredapp.com/help/workflows/user-configuration/).
 
-<!-- end of the workflow's About: scripts/build.sh puts everything above, from "## Setup", in info.plist's readme. -->
+The About Alfred shows, which is also the Alfred Gallery's page, is `readme` in `info.plist`, written in the Gallery's style (no Setup section, keys in `<kbd>`). Keep it and this section in step.
 
 ## Install
 
@@ -62,12 +62,13 @@ Vela Dev is Vela's development build (`io.github.r3volution11.Vela.dev`, which a
 
 | Path | What it is |
 | --- | --- |
-| `info.plist` | The workflow: objects, connections, the Workflow's Configuration, and its `version`. Its `readme` is filled in when it's built. |
+| `info.plist` | The workflow: its name (**Vela IRC**), objects, connections, the Workflow's Configuration, its `version`, and its `readme`: the About Alfred shows, and the Gallery's `readme.md`. |
 | `scripts/vela.js` | Everything the workflow does. |
-| `icon.png` | Vela's icon (512 × 512). |
+| `icon.png` | Vela's icon (512 × 512). The build makes the Gallery's 256 × 256 copy. |
+| `images/*.png` | The screenshots the About shows (`![…](images/….png)`). They go in the workflow and the Gallery. |
 | `icons/*.png` | The results' icons, drawn by `icons/make-icons.swift`. |
 | `vela-terms.json` | Every term of Vela's AppleScript dictionary `vela.js` uses. |
-| `scripts/build.sh` | Checks, tests and builds `build/Vela.alfredworkflow`. |
+| `scripts/build.sh` | Checks, tests and builds `build/Vela.alfredworkflow`, and `build/gallery` for the Alfred Gallery. |
 | `scripts/check-vela-terms.mjs` | Checks the terms in `vela-terms.json` against Vela's dictionary. The same script is in [vela-raycast-extension](https://github.com/r3volution11/vela-raycast-extension). |
 | `test/vela.test.mjs` | The workflow's tests. |
 | `test/dictionary.test.mjs`, `test/dictionary-terms.applescript` | The tests of the terms `vela.js` uses, and the AppleScript for each Apple event it sends. |
@@ -79,12 +80,14 @@ You need macOS, Node.js 20 or later (`brew install node`) and, to try it, Alfred
 
 ```sh
 node --test test/*.test.mjs scripts/*.test.mjs   # the tests: never talk to Vela
-scripts/build.sh                                 # checks, tests, and writes build/Vela.alfredworkflow
+scripts/build.sh                                 # checks, tests, and writes build/Vela.alfredworkflow and build/gallery
 node scripts/check-vela-terms.mjs                # the terms vela.js uses, against Vela's dictionary
 swift icons/make-icons.swift icons               # redraw the result icons
 ```
 
 `scripts/build.sh --output <file>` writes the workflow somewhere else, and `--skip-tests` skips the tests. The same sources always make the same file.
+
+Every image the About shows must be in `images/`. Until it is, the build warns (on GitHub too, as an annotation) and builds anyway; `--release`, which the release workflow uses, stops instead.
 
 ### Testing
 
@@ -142,20 +145,33 @@ The workflow talks to Vela only through Vela's AppleScript dictionary ([`Vela/Ve
 
 ## Alfred Gallery
 
-What a Gallery submission needs, and where it stands. Nothing has been submitted.
+The [Alfred Gallery](https://alfred.app) lists workflows by invitation. Nothing has been submitted yet.
 
-- **Ready:** the About text (above, in the Gallery's style), keywords of three letters or more that you can change, a Workflow's Configuration rather than environment variables, a 512 × 512 icon, no binaries (only a script anyone can read), nothing downloaded or installed, no updater of its own, no tracking, and its own repository with one `Vela.alfredworkflow` in each GitHub release.
-- **Description** (one line): “Jump to a channel or private conversation in Vela, send a message, and open Catch Me Up or a Recap.”
-- **Category:** Productivity.
-- **To do:**
-  1. Screenshots, per the Gallery's guide (alfred.app/submit/screenshots): the Alfred window only, with its shadow and no wallpaper, nothing from other workflows, and realistic data (Vela's demo networks, `--demo`). Put them in `images/about/` and add them to the About under each paragraph they illustrate:
-     - `vela` with mentions, unread and the rest (`conversations.png`);
-     - a result with ⌘ held, showing “Catch Me Up on #…” (`modifiers.png`);
-     - the write step with a message typed (`write.png`);
-     - `vela catch` or `vela mark` (`commands.png`);
-     - `vsearch` with words typed (`search.png`).
-  2. Share it on the Alfred forum's **Share your Workflows** board first; the Alfred team invites workflows to the Gallery.
-  3. When invited, follow alfred.app/submit: an issue on `alfredapp/gallery-edits`, linking this repository and its latest release's `Vela.alfredworkflow`.
+**How it works:**
+
+1. **The forum first.** Post the workflow, with the screenshots, on the Alfred forum's [Share your Workflows](https://www.alfredforum.com/forum/3-share-your-workflows/) board. If the Alfred team wants it in the Gallery, they invite you; submit only when invited.
+2. **When invited,** two things on [alfredapp/gallery-edits](https://github.com/alfredapp/gallery-edits):
+   - a pull request, “Add r3volution11/vela”, adding `workflows/r3volution11/vela/`: copy `build/gallery` from a release build (`scripts/build.sh --release`), which is exactly that folder: `readme.md` (the About), `icon.png` (256 × 256) and `images/`;
+   - an issue with the **Submit New Workflow** form, linking this repository and the forum topic.
+3. **Every later version** needs an **Update Existing Workflow** issue there, with the Gallery page, the version and a list of changes (its section of `CHANGELOG.md`). **The Gallery doesn't pull from this repository's GitHub releases:** the Alfred team publishes each version it's told about, and then Alfred offers the update to people who installed it from the Gallery. When the About or the screenshots change, a pull request updating `workflows/r3volution11/vela/` from `build/gallery` goes with the issue.
+
+Copies installed from GitHub or from Vela have the same bundle id (`io.github.r3volution11.Vela.alfred`), so Alfred treats them as the Gallery's workflow too.
+
+**What it has:**
+
+- **Name:** Vela IRC. **Description:** “Jump to and message your IRC conversations” (the Gallery wants 3 to 8 words). **Category:** Productivity.
+- **Ready:** the About in the Gallery's style (it opens with “## Usage”, keys are in `<kbd>`, there's no Setup section, and nothing about Vela Dev), keywords of three letters or more in the Workflow's Configuration, a 256 × 256 icon in `build/gallery`, no binaries (only a script anyone can read), nothing downloaded or installed, no updater of its own, and no tracking.
+- **To do: the screenshots** the About shows, in `images/`. Until they're all there, the build warns and a release build stops.
+
+  | File | Shows |
+  | --- | --- |
+  | `vela.png` | `vela`: mentions, unread and the rest |
+  | `write.png` | after ⌃↩, with a message typed |
+  | `commands.png` | `vela catch`, `vela recap` or `vela mark` |
+  | `vsearch.png` | `vsearch` with words typed |
+  | `universal-action.png` | the **Search in Vela** Universal Action on selected text |
+
+  Take them as the Gallery's guide says (alfred.app/submit/screenshots): the Alfred window only, with its shadow and no wallpaper (⌘⇧4, then Space, then click the window), a theme that isn't mostly blue, nothing from other workflows, and Vela's demo data (`open -a Vela --args --demo`).
 
 ## License
 

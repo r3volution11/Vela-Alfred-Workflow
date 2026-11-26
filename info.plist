@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <!--
-  Vela for Alfred. Edit it in Alfred's workflow editor or here; keep it XML
-  (plutil -convert xml1) so diffs stay readable. Every script runs
-  ./scripts/vela.js, which says what each step does. "version" is the
-  workflow's own: raise it for each release (README.md, "Releasing").
-  scripts/build.sh fills in "readme" from README.md and zips the folder
-  into build/Vela.alfredworkflow.
+  Vela IRC, the Alfred workflow. Edit it in Alfred's workflow editor or
+  here; keep it XML (plutil -convert xml1) so diffs stay readable. Every
+  script runs ./scripts/vela.js, which says what each step does. "readme"
+  is the About Alfred shows, in the Alfred Gallery's style, and the
+  Gallery's readme.md; the images it shows are in images/. "version" is
+  the workflow's own: raise it for each release (README.md, "Releasing").
+  scripts/build.sh zips the folder into build/Vela.alfredworkflow.
 -->
 <plist version="1.0">
 <dict>
@@ -161,11 +162,11 @@
 	<key>createdby</key>
 	<string>Doug C. Hardester</string>
 	<key>description</key>
-	<string>Jump to a channel or private conversation in Vela, send a message, and open Catch me up or a Recap</string>
+	<string>Jump to and message your IRC conversations</string>
 	<key>disabled</key>
 	<false/>
 	<key>name</key>
-	<string>Vela</string>
+	<string>Vela IRC</string>
 	<key>objects</key>
 	<array>
 		<dict>
@@ -398,7 +399,39 @@
 		</dict>
 	</array>
 	<key>readme</key>
-	<string></string>
+	<string>## Usage
+
+Search your channels and private conversations in [Vela](https://velairc.app) via the `vela` keyword. Mentions and unread conversations come first. Type to filter by name or network, or `vela unread` for what's waiting.
+
+![Searching conversations](images/vela.png)
+
+* &lt;kbd&gt;↩&lt;/kbd&gt; Show it in Vela.
+* &lt;kbd&gt;⌘&lt;/kbd&gt;&lt;kbd&gt;↩&lt;/kbd&gt; Catch Me Up on it.
+* &lt;kbd&gt;⌥&lt;/kbd&gt;&lt;kbd&gt;↩&lt;/kbd&gt; Open a Recap of it.
+* &lt;kbd&gt;⌃&lt;/kbd&gt;&lt;kbd&gt;↩&lt;/kbd&gt; Write a message to it.
+* &lt;kbd&gt;⇧&lt;/kbd&gt;&lt;kbd&gt;↩&lt;/kbd&gt; Mark it read.
+* &lt;kbd&gt;⌘&lt;/kbd&gt;&lt;kbd&gt;C&lt;/kbd&gt; Copy its `vela://` link.
+
+After &lt;kbd&gt;⌃&lt;/kbd&gt;&lt;kbd&gt;↩&lt;/kbd&gt;, type the message.
+
+![Writing a message](images/write.png)
+
+* &lt;kbd&gt;↩&lt;/kbd&gt; Send it.
+* &lt;kbd&gt;⌘&lt;/kbd&gt;&lt;kbd&gt;↩&lt;/kbd&gt; Put it in Vela's message box without sending it.
+
+Type `vela catch`, `vela recap` or `vela mark` to open Catch Me Up on your busiest unread conversation, open a Recap of every network, or mark everything read.
+
+![Catch Me Up, Open Recap and Mark All Read](images/commands.png)
+
+Search your messages in Vela via the `vsearch` keyword.
+
+![Searching messages](images/vsearch.png)
+
+Alternatively, search for selected text via the Universal Action.
+
+![Search in Vela](images/universal-action.png)
+
+Change the keywords in the Workflow's Configuration.</string>
 	<key>uidata</key>
 	<dict>
 		<key>A1F00001-5E1A-4C7E-9A11-000000000001</key>
