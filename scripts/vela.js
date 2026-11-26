@@ -14,8 +14,8 @@
 //   act [text]    Does what the chosen result asks, from the variables it
 //                 set: vela_action (open, catchup, recap, markread,
 //                 markallread, send, draft, launch, privacy, website, usedev,
-//                 usevela) and conversation_id. Prints {"alfredworkflow": …} with what the
-//                 notification after it says, or nothing to say.
+//                 usevela) and conversation_id. Prints {"alfredworkflow": …}
+//                 with what the notification after it says, or nothing to say.
 //   search <text> Opens Vela's message search on the words, with a vela://
 //                 link: it needs no permission, and opens Vela if it's closed.
 //
