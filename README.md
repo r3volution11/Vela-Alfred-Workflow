@@ -78,6 +78,8 @@ Vela Dev is Vela's development build (`io.github.r3volution11.Vela.dev`, which a
 
 ## Development
 
+[AGENTS.md](AGENTS.md) has the short list of rules that always apply here, for coding agents and for people.
+
 You need macOS, Node.js 20 or later (`brew install node`) and, to try it, Alfred 5 with the Powerpack.
 
 ```sh
