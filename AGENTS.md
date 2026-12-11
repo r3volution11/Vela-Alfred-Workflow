@@ -68,7 +68,7 @@ A change is done when all of these hold. Say in the commit or pull request what 
 - **Keep pull requests focused:** one feature or fix each.
 - **Coding agents:**
   - Commit verified work in small steps.
-  - Never force-push, rewrite published history, push to `main`, or push tags.
+  - Never force-push or rewrite published history. Push to `main`, or push tags, only when the maintainer asks.
   - After pushing, check that CI passed (`gh run list --branch <branch>`), and fix or explain a failure before moving on.
 
 ## Maintainer Only
