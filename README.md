@@ -1,6 +1,6 @@
 # Vela IRC for Alfred
 
-**Vela IRC**, an Alfred workflow for [Vela](https://velairc.app), the native macOS IRC client: jump to a channel or private conversation, send a message, and open Catch Me Up or a Recap, from Alfred. Needs Vela 1.5 or later and Alfred 5 or later with the Powerpack.
+**Vela IRC**, an Alfred workflow for [Vela](https://velairc.app), the free IRC app for Mac, iPhone and iPad: jump to a channel or private conversation, send a message, and open Catch Me Up or a Recap, from Alfred. Needs Vela 1.5 or later on the Mac, from the [Mac App Store](https://apps.apple.com/app/id6844703471) or [velairc.app](https://velairc.app), and Alfred 5 or later with the Powerpack.
 
 ## Setup
 
@@ -178,7 +178,7 @@ Copies installed from GitHub or from Vela have the same bundle id (`io.github.r3
   | `vsearch.png` | `vsearch` with words typed |
   | `universal-action.png` | the **Search in Vela** Universal Action on selected text |
 
-  Take them as the Gallery's guide says (alfred.app/submit/screenshots): the Alfred window only, with its shadow and no wallpaper (⌘⇧4, then Space, then click the window), a theme that isn't mostly blue, nothing from other workflows, and Vela's demo data (`open -a Vela --args --demo`).
+  Take them as the Gallery's guide says ([Taking Good Screenshots](https://alfred.app/submit/screenshots/)): the Alfred window only, with its shadow and no wallpaper (⌘⇧4, then Space, then click the window), only this workflow's results, nothing from other workflows, and data that looks real: Vela's demo (`open -a Vela --args --demo`), never your own networks.
 
 ## License
 
